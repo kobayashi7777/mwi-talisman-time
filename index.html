@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MWI 符石 · 宝珠计算器</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0e1526;
+    --panel-2: #121b30;
+    --line: #1f2b45;
+    --line-soft: #172138;
+    --text: #e6edf8;
+    --muted: #8b9bb8;
+    --dim: #5f7191;
+    --accent: #38bdf8;
+    --indigo: #818cf8;
+    --gold: #fbbf24;
+    --green: #34d399;
+    --rose: #fb7185;
+    --radius: 16px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    font-family: var(--font);
+    color: var(--text);
+    background:
+      radial-gradient(1100px 520px at 12% -8%, rgba(56, 189, 248, 0.10), transparent 62%),
+      radial-gradient(900px 480px at 96% 4%, rgba(129, 140, 248, 0.10), transparent 60%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  button, input { font-family: inherit; }
+
+  /* ===== 顶部栏 ===== */
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    background: rgba(7, 11, 20, 0.82);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .topbar-inner {
+    max-width: 1240px; margin: 0 auto; padding: 12px 22px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 8px; flex: 0 0 auto;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    color: #fff; font-size: 14px;
+    box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35);
+  }
+  .brand-name { font-size: 16px; font-weight: 700; letter-spacing: 0.4px; white-space: nowrap; }
+  .brand-sub { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ===== 布局 ===== */
+  .layout {
+    max-width: 1240px; margin: 0 auto; padding: 20px 22px 40px;
+    display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr); gap: 18px;
+    align-items: start;
+  }
+  .col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+  .card {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px 20px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 14px; flex-wrap: wrap;
+  }
+  .card-title { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 15px; font-weight: 650; }
+  .step {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 7px;
+    background: rgba(99, 102, 241, 0.22); color: #a5b4fc;
+    font-size: 12px; font-weight: 700; font-family: var(--mono);
+  }
+  .hint { font-size: 12px; color: var(--dim); font-weight: 400; }
+
+  /* ===== 表单行 ===== */
+  .field-row {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .field-label { width: 64px; flex: 0 0 auto; color: var(--muted); font-size: 13px; }
+  .seg {
+    display: inline-flex; gap: 2px; padding: 3px;
+    background: #0a1120; border: 1px solid var(--line); border-radius: 11px;
+  }
+  .seg button {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 14px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--muted); font-size: 13px; cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+  .seg button:hover { color: var(--text); background: rgba(148, 163, 184, 0.10); }
+  .seg button.active {
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(59, 130, 246, 0.35);
+  }
+  .seg button .sub { font-size: 11px; opacity: 0.72; }
+  .seg.num button { padding: 6px 0; width: 44px; justify-content: center; font-family: var(--mono); font-weight: 600; }
+
+  .pool-info {
+    display: flex; align-items: flex-start; gap: 8px;
+    margin: 4px 0 14px; padding: 9px 12px;
+    border: 1px dashed var(--line); border-radius: 10px;
+    background: rgba(56, 189, 248, 0.05);
+    color: var(--muted); font-size: 12.5px;
+  }
+  .pool-info .dot-mark { color: var(--accent); flex: 0 0 auto; }
+
+  .threshold-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .threshold-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .threshold-box label { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .threshold-box .ge { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+  .num-input, .search-input {
+    width: 100%; padding: 8px 11px;
+    background: #0a1120; border: 1px solid var(--line); border-radius: 10px;
+    color: var(--text); font-size: 14px; outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .num-input:focus, .search-input:focus {
+    border-color: rgba(56, 189, 248, 0.7);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+  }
+  .num-input { font-family: var(--mono); font-weight: 600; }
+
+  .time-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 16px 0 8px; font-size: 12.5px; color: var(--muted); }
+  .time-head .hint { font-size: 11.5px; }
+
+  /* ===== 词条打分列表 ===== */
+  .list-tools { display: flex; align-items: center; gap: 8px; flex: 1; justify-content: flex-end; min-width: 0; flex-wrap: wrap; }
+  .search-input { max-width: 190px; padding: 6px 10px; font-size: 12.5px; border-radius: 9px; }
+  .ghost-btn {
+    padding: 6px 12px; border: 1px solid var(--line); border-radius: 9px;
+    background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+    white-space: nowrap;
+  }
+  .ghost-btn:hover { color: var(--text); border-color: #33456b; background: rgba(148, 163, 184, 0.08); }
+
+  /* ===== 战斗预设 ===== */
+  .preset-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin: 0 0 12px; padding: 9px 12px;
+    background: rgba(148, 163, 184, 0.05);
+    border: 1px solid var(--line-soft); border-radius: 11px;
+  }
+  .preset-row.hidden { display: none; }
+  .preset-label { font-size: 12.5px; color: var(--muted); margin-right: 2px; white-space: nowrap; }
+  .preset-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 13px; border-radius: 9px; cursor: pointer;
+    border: 1px solid var(--line); background: #0a1120; color: var(--text);
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+    transition: border-color 0.15s, background 0.15s, box-shadow 0.15s, color 0.15s;
+  }
+  .preset-btn .ico { font-size: 12px; opacity: 0.9; }
+  .preset-btn:hover { border-color: #33456b; background: rgba(148, 163, 184, 0.10); }
+  .preset-btn.physical { color: #fda4af; }
+  .preset-btn.physical:hover { border-color: rgba(251, 113, 133, 0.55); }
+  .preset-btn.physical.active {
+    background: rgba(251, 113, 133, 0.14);
+    border-color: rgba(251, 113, 133, 0.65);
+    box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.12);
+  }
+  .preset-btn.magic { color: #a5b4fc; }
+  .preset-btn.magic:hover { border-color: rgba(129, 140, 248, 0.55); }
+  .preset-btn.magic.active {
+    background: rgba(129, 140, 248, 0.16);
+    border-color: rgba(129, 140, 248, 0.7);
+    box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.12);
+  }
+  .preset-hint { font-size: 11.5px; color: var(--dim); margin-left: auto; white-space: nowrap; }
+
+  .mod-list {
+    margin: 0 -6px; padding: 0 6px;
+  }
+
+  .mod-row {
+    display: grid;
+    grid-template-columns: 68px minmax(0, 1fr) auto 96px;
+    align-items: center; gap: 10px;
+    padding: 7px 8px; border-radius: 10px;
+    border-bottom: 1px solid var(--line-soft);
+    transition: background 0.12s;
+  }
+  .mod-row:hover { background: rgba(148, 163, 184, 0.06); }
+  .mod-row.hidden { display: none; }
+  .score-input {
+    width: 68px; padding: 6px 8px; text-align: center;
+    background: #0a1120; border: 1px solid var(--line); border-radius: 8px;
+    color: var(--text); font-size: 13.5px; font-family: var(--mono); font-weight: 600;
+    outline: none; transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    -moz-appearance: textfield;
+  }
+  .score-input::-webkit-outer-spin-button, .score-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .score-input:focus { border-color: rgba(56, 189, 248, 0.7); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14); }
+  .mod-row.scored .score-input {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: rgba(56, 189, 248, 0.55);
+    color: #bae6fd;
+  }
+  .mod-name { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+  .mod-name .zh { font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mod-row.scored .mod-name .zh { color: #e0f2fe; font-weight: 600; }
+  .mod-name .en { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mod-tags { display: flex; align-items: center; gap: 4px; }
+  .tag {
+    display: inline-flex; align-items: center;
+    padding: 1px 7px; border-radius: 99px; font-size: 11px; line-height: 1.6;
+    border: 1px solid transparent; white-space: nowrap;
+  }
+  .tag.universal { color: #7dd3fc; background: rgba(56, 189, 248, 0.10); border-color: rgba(56, 189, 248, 0.25); }
+  .tag.specific { color: #c4b5fd; background: rgba(139, 92, 246, 0.12); border-color: rgba(139, 92, 246, 0.28); }
+  .tag.special { color: var(--gold); background: rgba(251, 191, 36, 0.10); border-color: rgba(251, 191, 36, 0.28); }
+  .mod-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; line-height: 1.35; }
+  .mod-meta .w { font-size: 11.5px; color: var(--muted); font-family: var(--mono); white-space: nowrap; }
+  .mod-meta .pct { font-size: 11px; color: var(--dim); font-family: var(--mono); white-space: nowrap; }
+
+  .mod-row.has-desc { row-gap: 5px; }
+  .mod-row.has-desc .score-input { align-self: center; }
+  .mod-desc {
+    grid-column: 2 / -1;
+    display: flex; align-items: flex-start; gap: 6px;
+    font-size: 11.5px; line-height: 1.6; color: var(--muted);
+    padding: 0 4px 1px 0;
+  }
+  .mod-desc-tag {
+    flex: 0 0 auto; margin-top: 1px;
+    display: inline-flex; align-items: center;
+    padding: 0 6px; border-radius: 99px; font-size: 10.5px; line-height: 1.65;
+    color: var(--gold); background: rgba(251, 191, 36, 0.10); border: 1px solid rgba(251, 191, 36, 0.28);
+  }
+  .mod-desc-text { min-width: 0; }
+
+  /* ===== 结果区 ===== */
+  .res-status { font-size: 12px; color: var(--dim); font-family: var(--mono); white-space: nowrap; }
+  .results-body { display: flex; flex-direction: column; gap: 20px; transition: opacity 0.15s; }
+  .results-body.computing { opacity: 0.55; }
+
+  .score-block { display: flex; flex-direction: column; gap: 10px; }
+  .score-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .score-title { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 650; }
+  .score-title .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+  .score-block.kind-mod .dot { background: var(--indigo); box-shadow: 0 0 10px rgba(129, 140, 248, 0.7); }
+  .score-block.kind-eff .dot { background: var(--green); box-shadow: 0 0 10px rgba(52, 211, 153, 0.7); }
+  .score-desc { font-size: 12px; color: var(--dim); font-weight: 400; margin-left: 2px; }
+  .score-bench {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; color: var(--muted);
+    background: rgba(148, 163, 184, 0.08); border: 1px solid var(--line);
+    padding: 2px 10px; border-radius: 99px; white-space: nowrap;
+  }
+  .score-bench strong { color: var(--text); font-family: var(--mono); font-size: 12.5px; }
+
+  .orb-card {
+    border: 1px solid var(--line); border-radius: 13px;
+    background: rgba(9, 14, 26, 0.62);
+    padding: 11px 13px 12px;
+    display: flex; flex-direction: column; gap: 10px;
+    border-left-width: 3px;
+  }
+  .orb-card.reshape { border-left-color: var(--accent); }
+  .orb-card.reforge { border-left-color: var(--gold); }
+  .orb-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .orb-badge {
+    display: inline-flex; align-items: center;
+    padding: 2px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 650;
+  }
+  .orb-card.reshape .orb-badge { color: #7dd3fc; background: rgba(56, 189, 248, 0.13); }
+  .orb-card.reforge .orb-badge { color: #fcd34d; background: rgba(251, 191, 36, 0.13); }
+  .orb-cap { font-size: 11.5px; color: var(--dim); font-family: var(--mono); }
+  .orb-p { margin-left: auto; display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+  .orb-p .k { font-size: 11.5px; color: var(--dim); }
+  .orb-p strong { font-size: 13px; font-family: var(--mono); color: var(--text); font-weight: 650; }
+
+  .stat-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; }
+  .stat {
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 8px 10px; border-radius: 10px;
+    background: rgba(148, 163, 184, 0.055);
+    border: 1px solid transparent;
+    min-width: 0;
+  }
+  .stat-main {
+    background: rgba(56, 189, 248, 0.09);
+    border-color: rgba(56, 189, 248, 0.22);
+  }
+  .orb-card.reforge .stat-main {
+    background: rgba(251, 191, 36, 0.08);
+    border-color: rgba(251, 191, 36, 0.22);
+  }
+  .stat-k { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .stat-v { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+  .stat-v strong { font-size: 18px; font-weight: 700; font-family: var(--mono); color: var(--text); letter-spacing: -0.2px; }
+  .stat-main .stat-v strong { font-size: 21px; color: #e0f2fe; }
+  .orb-card.reforge .stat-main .stat-v strong { color: #fef3c7; }
+  .stat-u { font-size: 11px; color: var(--dim); }
+
+  .stat-time {
+    background: rgba(52, 211, 153, 0.08);
+    border-color: rgba(52, 211, 153, 0.22);
+  }
+  .stat-time .stat-v { white-space: normal; flex-wrap: wrap; row-gap: 0; }
+  .stat-time .stat-v strong { color: #d1fae5; }
+  .stat-time .stat-v .stat-u { margin-right: 5px; }
+  .stat-time .stat-v .stat-u:last-child { margin-right: 0; }
+
+  .conf-row { display: flex; align-items: stretch; gap: 8px; }
+  .conf-label {
+    display: flex; flex-direction: column; justify-content: center; gap: 1px;
+    width: 40px; flex: 0 0 auto;
+  }
+  .conf-label .k { font-size: 12.5px; color: var(--muted); }
+  .conf-label .s { font-size: 10px; color: var(--dim); }
+  .conf-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; min-width: 0; }
+  .conf-grid .stat { padding: 6px 10px; }
+  .conf-grid .stat-v strong { font-size: 16px; }
+
+  .orb-dead {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12.5px; color: var(--muted);
+    padding: 7px 10px; border-radius: 9px;
+    background: rgba(148, 163, 184, 0.05);
+  }
+  .empty-hint {
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px 12px; border: 1px dashed var(--line); border-radius: 12px;
+    color: var(--dim); font-size: 12.5px;
+  }
+
+  /* ===== 说明 ===== */
+  .notes { font-size: 12.5px; color: var(--muted); }
+  .notes h3 { margin: 0 0 10px; font-size: 13.5px; font-weight: 650; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .notes ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+  .notes li { line-height: 1.6; }
+  .notes code, .notes .mono { font-family: var(--mono); font-size: 11.5px; color: #a5b4fc; background: rgba(99, 102, 241, 0.10); padding: 1px 5px; border-radius: 4px; }
+  .notes .hl { color: var(--text); }
+
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; padding: 14px 14px 32px; }
+    .topbar-inner { padding: 10px 14px; }
+    .brand-sub { display: none; }
+  }
+  @media (max-width: 560px) {
+    .card { padding: 14px 14px 16px; }
+    .field-label { width: 100%; }
+    .stat-grid { grid-template-columns: 1fr 1fr; }
+    .conf-row { flex-direction: column; gap: 5px; }
+    .conf-label { flex-direction: row; width: auto; gap: 6px; align-items: baseline; }
+    .mod-row { grid-template-columns: 60px minmax(0, 1fr) auto; }
+    .mod-tags { display: none; }
+    .mod-meta { grid-column: 2 / 4; flex-direction: row; gap: 8px; align-items: center; justify-content: flex-start; }
+    .threshold-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="logo">◆</span>
+      <span class="brand-name">MWI 符石 · 宝珠计算器</span>
+    </div>
+    <span class="brand-sub">词缀权重 × 等级权重 · 精确概率计算</span>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ===== 左列：设置 + 打分 ===== -->
+  <section class="col">
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title"><span class="step">1</span><span>符石设置</span></h2>
+        <span class="hint">符石类型与词缀池互不混用</span>
+      </div>
+
+      <div class="field-row">
+        <span class="field-label"><span>符石类型</span></span>
+        <div class="seg" id="typeSeg" role="tablist" aria-label="符石类型">
+          <button type="button" data-type="combat" class="active"><span>战斗</span><span class="sub">Combat</span></button>
+          <button type="button" data-type="skilling"><span>生活</span><span class="sub">Skilling</span></button>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <span class="field-label"><span>槽位数</span></span>
+        <div class="seg num" id="slotSeg" role="tablist" aria-label="槽位数">
+          <button type="button" data-slots="1"><span>1</span></button>
+          <button type="button" data-slots="2"><span>2</span></button>
+          <button type="button" data-slots="3"><span>3</span></button>
+          <button type="button" data-slots="4" class="active"><span>4</span></button>
+        </div>
+      </div>
+
+      <div class="pool-info" id="poolInfo">
+        <span class="dot-mark">●</span>
+        <span id="poolInfoText">—</span>
+      </div>
+
+      <div class="threshold-grid">
+        <div class="threshold-box">
+          <label for="thMod"><span>词条分基准</span><span class="ge">≥</span></label>
+          <input class="num-input" id="thMod" type="number" step="any" inputmode="decimal" value="1" placeholder="留空则不计算">
+        </div>
+        <div class="threshold-box">
+          <label for="thEff"><span>效果分基准</span><span class="ge">≥</span></label>
+          <input class="num-input" id="thEff" type="number" step="any" inputmode="decimal" value="1" placeholder="留空则不计算">
+        </div>
+      </div>
+
+      <div class="time-head">
+        <span>ictime 宝珠耗时</span>
+        <span class="hint">每颗宝珠的 ictime（折算分钟数，相当于它的价格），用于计算期望总耗时</span>
+      </div>
+      <div class="threshold-grid">
+        <div class="threshold-box">
+          <label for="minReshape"><span>重塑宝珠</span><span class="ge">分钟 / 颗</span></label>
+          <input class="num-input" id="minReshape" type="number" min="0" step="any" inputmode="decimal" value="59.3">
+        </div>
+        <div class="threshold-box">
+          <label for="minReforge"><span>重铸宝珠</span><span class="ge">分钟 / 颗</span></label>
+          <input class="num-input" id="minReforge" type="number" min="0" step="any" inputmode="decimal" value="60">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title"><span class="step">2</span><span>词条打分</span><span class="hint">给每条词条赋分，默认 0 分</span></h2>
+        <div class="list-tools">
+          <input class="search-input" id="searchInput" type="search" placeholder="搜索词条（中文 / 英文）" aria-label="搜索词条">
+          <button class="ghost-btn" id="clearScores" type="button"><span>全部清零</span></button>
+        </div>
+      </div>
+      <div class="preset-row" id="presetRow">
+        <span class="preset-label"><span>战斗预设</span></span>
+        <button class="preset-btn physical" type="button" data-preset="physical"><span class="ico">⚔</span><span>默认物理</span></button>
+        <button class="preset-btn magic" type="button" data-preset="magic"><span class="ico">✦</span><span>默认魔法</span></button>
+        <span class="preset-hint">选中词条记 1 分，其余记 0 分</span>
+      </div>
+      <div class="mod-list" id="modList" aria-label="词条列表"></div>
+    </div>
+
+  </section>
+
+  <!-- ===== 右列：结果 + 说明 ===== -->
+  <section class="col">
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title"><span class="step">3</span><span>计算结果</span></h2>
+        <span class="res-status" id="calcStatus">准备计算…</span>
+      </div>
+      <div class="results-body" id="resultsBody"></div>
+    </div>
+
+    <div class="card notes">
+      <h3><span>规则说明</span></h3>
+      <ul>
+        <li><span class="hl">每次使用宝珠</span>：从当前类型的词缀池中按各自权重「不放回加权抽取」<span id="noteSlots">4</span> 条互不重复的词条，再为每条词条独立掷出等级。</li>
+        <li><span class="hl">等级权重</span>：<span class="mono">G1 : G2 : G3 : G4 : G5 : G6 = 32 : 16 : 8 : 4 : 2 : 1</span>；重塑宝珠上限 4 级（抽到 5 / 6 级按 4 级计），重铸宝珠上限 6 级。</li>
+        <li><span class="hl">词条分</span> = Σ 该词条获得的打分；<span class="hl">效果分</span> = Σ 打分 × 等级倍率 <span class="mono">[1, 1.5, 2, 2.5, 3, 4]</span>。</li>
+        <li><span class="hl">达标</span> = 得分 ≥ 基准分。每颗宝珠都是独立同分布的完整重洗：单次达标概率为 p，期望宝珠数 = <span class="mono">1 / p</span>，N 颗内达标概率 = <span class="mono">1 − (1 − p)^N</span>。</li>
+        <li><span class="hl">期望 ictime</span> = 期望宝珠数 × 单颗宝珠 ictime（重塑默认 59.3 分钟 / 颗，重铸默认 60 分钟 / 颗，可在左侧修改）。</li>
+        <li><span class="hl">特殊词条说明</span>：词条下方的效果说明取自参考站，说明中的数值按 1 级显示（随等级按倍率放大）。</li>
+        <li><span class="hl">置信度 60% / 75% / 90%</span> = 累计达标概率首次达到该比例所需的最少宝珠数。词缀库与权重在独立的 data/modifiers.js 中，可单独调整。</li>
+      </ul>
+    </div>
+
+  </section>
+</main>
+
+<script src="./data/modifiers.js"></script>
+<script id="app">
+'use strict';
+
+/* ============================================================
+ * 数据来自外部文件 data/modifiers.js（权重可在该文件中单独调整）
+ * ============================================================ */
+const RAW_DATA = window.MWI_MODIFIER_DATA;
+
+/* ============================================================
+ * MWI 符石 / 宝珠期望计算引擎
+ *
+ * 规则（与参考站一致）：
+ *  - 每次使用宝珠：从所选类型（战斗 / 生活）的词缀池中，按各自 weight
+ *    做「不放回加权抽取」，抽满 n 条互不重复的词条；
+ *  - 每条被抽中的词条独立掷等级：先按全局等级权重 G1..G6 = 32:16:8:4:2:1
+ *    掷出，再按宝珠上限封顶（重塑 cap=4，重铸 cap=6，超出的按上限计）；
+ *  - 词条分 = Σ 该词条被赋予的分数
+ *  - 效果分 = Σ 词条分 × 等级倍率 [1, 1.5, 2, 2.5, 3, 4]
+ *  - 每颗宝珠都是独立同分布的整轮重洗
+ * ============================================================ */
+
+const GRADE_WEIGHTS = [32, 16, 8, 4, 2, 1];
+const GRADE_MULTS = [1, 1.5, 2, 2.5, 3, 4];
+const GRADE_TOTAL = GRADE_WEIGHTS.reduce((a, b) => a + b, 0); // 63
+const PROB_EPS = 1e-9;
+
+/** 某宝珠等级上限下，等级倍率 -> 概率 的分布（参考站：先按 6 档抽、超出 cap 的按 cap 计） */
+function gradeDist(cap) {
+  const m = new Map();
+  for (let i = 0; i < 6; i++) {
+    const g = Math.min(i + 1, cap);
+    const mult = GRADE_MULTS[g - 1];
+    m.set(mult, (m.get(mult) || 0) + GRADE_WEIGHTS[i] / GRADE_TOTAL);
+  }
+  return [...m.entries()].map(([mult, p]) => ({ mult, p }));
+}
+
+/** 把若干个得分值各自独立掷等级后求和的所有结果（小规模枚举） */
+function halfStates(values, dist) {
+  let states = [[0, 1]];
+  for (const v of values) {
+    const next = [];
+    for (const [s, p] of states) {
+      for (const g of dist) next.push([s + v * g.mult, p * g.p]);
+    }
+    states = next;
+  }
+  return states;
+}
+
+/** 给定一组被抽中词条的分数 values，掷等级后「效果分 >= T」的概率 */
+function effectProb(values, T, dist) {
+  const pos = values.filter((v) => v > 0);
+  if (pos.length === 0) return T <= PROB_EPS ? 1 : 0;
+
+  let minSum = 0;
+  let maxMult = 0;
+  for (const g of dist) if (g.mult > maxMult) maxMult = g.mult;
+  for (const v of pos) minSum += v;
+  const maxSum = minSum * maxMult;
+  if (T <= minSum + PROB_EPS) return 1;
+  if (T > maxSum + PROB_EPS) return 0;
+
+  // 折半枚举 + 排序双指针统计
+  const h = pos.length >> 1;
+  const A = halfStates(pos.slice(0, h), dist);
+  const B = halfStates(pos.slice(h), dist);
+  B.sort((x, y) => x[0] - y[0]);
+  const bs = B.map((x) => x[0]);
+  const suffix = new Array(B.length + 1);
+  suffix[B.length] = 0;
+  for (let i = B.length - 1; i >= 0; i--) suffix[i] = suffix[i + 1] + B[i][1];
+
+  let prob = 0;
+  for (const [as, ap] of A) {
+    const need = T - as - PROB_EPS;
+    // 二分找第一个 bs[j] >= need
+    let lo = 0, hi = bs.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (bs[mid] >= need) hi = mid; else lo = mid + 1;
+    }
+    if (lo < bs.length) prob += ap * suffix[lo];
+  }
+  return prob;
+}
+
+/** 给定子集权重（顺序无关），按「依次不放回加权抽取」得到该子集的概率（对全部排列求和） */
+function subsetProb(ws, W) {
+  const k = ws.length;
+  if (k === 1) return ws[0] / W;
+  if (k === 2) {
+    const a = ws[0], b = ws[1];
+    const prod = a * b;
+    return (prod / W) * (1 / (W - a) + 1 / (W - b));
+  }
+  if (k === 3) {
+    const [a, b, c] = ws;
+    const prod = a * b * c;
+    let s = 0;
+    for (let x = 0; x < 3; x++) {
+      const d1 = W - ws[x];
+      for (let y = 0; y < 3; y++) {
+        if (y === x) continue;
+        s += 1 / (d1 * (d1 - ws[y]));
+      }
+    }
+    return (prod / W) * s;
+  }
+  // k === 4：24 个排列
+  let prod = 1;
+  for (const x of ws) prod *= x;
+  let s = 0;
+  for (let x = 0; x < 4; x++) {
+    const d1 = W - ws[x];
+    for (let y = 0; y < 4; y++) {
+      if (y === x) continue;
+      const d2 = d1 - ws[y];
+      for (let z = 0; z < 4; z++) {
+        if (z === x || z === y) continue;
+        const d3 = d2 - ws[z];
+        s += 1 / (d1 * d2 * d3);
+      }
+    }
+  }
+  return (prod / W) * s;
+}
+
+/** 把 4 个值排序后拼成可还原的 key（用于按「分数多重集」聚合概率） */
+function makeKey(vals, k) {
+  const a = vals.slice(0, k);
+  // 插入排序（k<=4）
+  for (let i = 1; i < k; i++) {
+    const x = a[i];
+    let j = i - 1;
+    while (j >= 0 && a[j] > x) { a[j + 1] = a[j]; j--; }
+    a[j + 1] = x;
+  }
+  return a.join('|');
+}
+
+/**
+ * 核心计算：枚举全部互不重复的词条组合，聚合概率
+ * @returns {{massByKey: Map<string, number>, totalMass: number, keys: string[][]}}
+ */
+function buildScoreDistribution(modifiers, slots) {
+  const N = modifiers.length;
+  const w = modifiers.map((m) => m.weight);
+  const s = modifiers.map((m) => m.score || 0);
+  let W = 0;
+  for (const x of w) W += x;
+
+  const mass = new Map();
+  let total = 0;
+  const add = (key, p) => { mass.set(key, (mass.get(key) || 0) + p); total += p; };
+
+  if (slots === 1) {
+    for (let i = 0; i < N; i++) add(makeKey([s[i]], 1), subsetProb([w[i]], W));
+  } else if (slots === 2) {
+    for (let i = 0; i < N; i++) {
+      const wi = w[i];
+      for (let j = i + 1; j < N; j++) {
+        add(makeKey([s[i], s[j]], 2), subsetProb([wi, w[j]], W));
+      }
+    }
+  } else if (slots === 3) {
+    for (let i = 0; i < N; i++) {
+      const wi = w[i];
+      for (let j = i + 1; j < N; j++) {
+        const wij = wi * w[j];
+        const wj = w[j];
+        for (let l = j + 1; l < N; l++) {
+          const wl = w[l];
+          const prod = wij * wl;
+          const ws = [wi, wj, wl];
+          let acc = 0;
+          for (let x = 0; x < 3; x++) {
+            const d1 = W - ws[x];
+            for (let y = 0; y < 3; y++) {
+              if (y === x) continue;
+              acc += 1 / (d1 * (d1 - ws[y]));
+            }
+          }
+          add(makeKey([s[i], s[j], s[l]], 3), (prod / W) * acc);
+        }
+      }
+    }
+  } else {
+    for (let i = 0; i < N; i++) {
+      const wi = w[i], si = s[i];
+      for (let j = i + 1; j < N; j++) {
+        const wj = w[j], sij = wi * wj, sj = s[j];
+        for (let l = j + 1; l < N; l++) {
+          const wl = w[l], sijl = sij * wl, sl = s[l];
+          for (let m = l + 1; m < N; m++) {
+            const wm = w[m];
+            const prod = sijl * wm;
+            const ws0 = wi, ws1 = wj, ws2 = wl, ws3 = wm;
+            let acc = 0;
+            // 24 个排列
+            let d1 = W - ws0;
+            let d2 = d1 - ws1;
+            acc += 1 / (d1 * d2 * (d2 - ws2));
+            acc += 1 / (d1 * d2 * (d2 - ws3));
+            d2 = d1 - ws2;
+            acc += 1 / (d1 * d2 * (d2 - ws1));
+            acc += 1 / (d1 * d2 * (d2 - ws3));
+            d2 = d1 - ws3;
+            acc += 1 / (d1 * d2 * (d2 - ws1));
+            acc += 1 / (d1 * d2 * (d2 - ws2));
+            d1 = W - ws1;
+            d2 = d1 - ws0;
+            acc += 1 / (d1 * d2 * (d2 - ws2));
+            acc += 1 / (d1 * d2 * (d2 - ws3));
+            d2 = d1 - ws2;
+            acc += 1 / (d1 * d2 * (d2 - ws0));
+            acc += 1 / (d1 * d2 * (d2 - ws3));
+            d2 = d1 - ws3;
+            acc += 1 / (d1 * d2 * (d2 - ws0));
+            acc += 1 / (d1 * d2 * (d2 - ws2));
+            d1 = W - ws2;
+            d2 = d1 - ws0;
+            acc += 1 / (d1 * d2 * (d2 - ws1));
+            acc += 1 / (d1 * d2 * (d2 - ws3));
+            d2 = d1 - ws1;
+            acc += 1 / (d1 * d2 * (d2 - ws0));
+            acc += 1 / (d1 * d2 * (d2 - ws3));
+            d2 = d1 - ws3;
+            acc += 1 / (d1 * d2 * (d2 - ws0));
+            acc += 1 / (d1 * d2 * (d2 - ws1));
+            d1 = W - ws3;
+            d2 = d1 - ws0;
+            acc += 1 / (d1 * d2 * (d2 - ws1));
+            acc += 1 / (d1 * d2 * (d2 - ws2));
+            d2 = d1 - ws1;
+            acc += 1 / (d1 * d2 * (d2 - ws0));
+            acc += 1 / (d1 * d2 * (d2 - ws2));
+            d2 = d1 - ws2;
+            acc += 1 / (d1 * d2 * (d2 - ws0));
+            acc += 1 / (d1 * d2 * (d2 - ws1));
+            add(makeKey([si, sj, sl, s[m]], 4), (prod / W) * acc);
+          }
+        }
+      }
+    }
+  }
+  return { mass, total, W };
+}
+
+/** 由「分数多重集」概率分布求达标概率
+ *  thresholdMod：词条分基准；thresholdEff：效果分基准
+ *  cap：等级上限（4 重塑 / 6 重铸）；词条分与 cap 无关，可复用于两种宝珠
+ */
+function tailProbabilities(dist, thresholdMod, thresholdEff, cap) {
+  const gd = gradeDist(cap);
+  let pMod = 0, pEff = 0;
+  let modApplicable = isFinite(thresholdMod);
+  let effApplicable = isFinite(thresholdEff);
+  for (const [key, mass] of dist.mass) {
+    const vals = key.split('|').map(Number);
+    if (modApplicable) {
+      let sum = 0;
+      for (const v of vals) sum += v;
+      if (sum >= thresholdMod - PROB_EPS) pMod += mass;
+    }
+    if (effApplicable) {
+      pEff += mass * effectProb(vals, thresholdEff, gd);
+    }
+  }
+  return { pMod: modApplicable ? pMod : NaN, pEff: effApplicable ? pEff : NaN };
+}
+
+/** 由单次达标概率 p 得到期望宝珠数与 60/75/90% 档位所需宝珠数 */
+function orbSummary(p) {
+  if (!isFinite(p) || isNaN(p) || p <= 0) {
+    return { p: 0, expected: Infinity, n60: Infinity, n75: Infinity, n90: Infinity };
+  }
+  if (p >= 1) return { p: 1, expected: 1, n60: 1, n75: 1, n90: 1 };
+  const expected = 1 / p;
+  const need = (q) => {
+    const raw = Math.log(1 - q) / Math.log1p(-p);
+    return Math.max(1, Math.ceil(raw - 1e-9));
+  };
+  return { p, expected, n60: need(0.6), n75: need(0.75), n90: need(0.9) };
+}
+
+/**
+ * 对外主入口
+ * @param {{modifiers: {weight:number, score:number}[], slots:number,
+ *          thresholdMod:number, thresholdEff:number}} opt
+ *   thresholdMod / thresholdEff 传 Infinity 表示该项不计算
+ */
+function computeAll(opt) {
+  const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const dist = buildScoreDistribution(opt.modifiers, opt.slots);
+  const reshape = tailProbabilities(dist, opt.thresholdMod, opt.thresholdEff, 4);
+  const reforge = tailProbabilities(dist, opt.thresholdMod, opt.thresholdEff, 6);
+  const t1 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  return {
+    totalWeight: dist.W,
+    totalMass: dist.total,
+    uniqueKeys: dist.mass.size,
+    ms: t1 - t0,
+    reshape: { mod: orbSummary(reshape.pMod), eff: orbSummary(reshape.pEff) },
+    reforge: { mod: orbSummary(reforge.pMod), eff: orbSummary(reforge.pEff) },
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { computeAll, gradeDist, effectProb, orbSummary, buildScoreDistribution, tailProbabilities, GRADE_WEIGHTS, GRADE_MULTS };
+}
+
+/* ============================================================
+ * 界面逻辑
+ * ============================================================ */
+(function initUI() {
+  if (typeof document === 'undefined') return;
+
+  const data = RAW_DATA;
+  if (!data || !data.types) {
+    document.getElementById('resultsBody').innerHTML = '<div class="empty-hint"><span>词缀库数据未加载：请确认 data/modifiers.js 与 index.html 一起部署</span></div>';
+    return;
+  }
+  const TYPE_KEYS = Object.keys(data.types);
+  const TYPE_LABEL = { combat: '战斗', skilling: '生活' };
+  const STORE_KEY = 'mwi-talisman-calc-v1';
+
+  // 战斗词条预设（按词条内部 id 匹配，记 1 分，其余记 0 分）
+  const COMBAT_PRESETS = {
+    physical: [
+      'auto_attack_damage', 'ability_damage', 'attack_speed', 'ability_haste',
+      'critical_rate', 'critical_damage', 'armor_penetration', 'melee_accuracy',
+      'melee_damage', 'physical_amplify', 'overkill', 'smite', 'consistency'
+    ],
+    magic: [
+      'ability_damage', 'cast_speed', 'ability_haste', 'critical_rate', 'critical_damage',
+      'healing_amplify', 'magic_accuracy', 'magic_damage', 'elemental_amplify',
+      'elemental_penetration', 'echo'
+    ]
+  };
+
+  const state = {
+    type: 'combat',
+    slots: 4,
+    thMod: '1',
+    thEff: '1',
+    minReshape: '59.3',
+    minReforge: '60',
+    combatPreset: null,
+    scores: {},
+    query: ''
+  };
+  for (const k of TYPE_KEYS) state.scores[k] = new Array(data.types[k].modifiers.length).fill(0);
+
+  // ----- 读取本地存档 -----
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s && data.types[s.type]) state.type = s.type;
+      if ([1, 2, 3, 4].includes(s.slots)) state.slots = s.slots;
+      if (typeof s.thMod === 'string') state.thMod = s.thMod;
+      if (typeof s.thEff === 'string') state.thEff = s.thEff;
+      if (typeof s.minReshape === 'string') state.minReshape = s.minReshape;
+      if (typeof s.minReforge === 'string') state.minReforge = s.minReforge;
+      if (s.combatPreset === 'physical' || s.combatPreset === 'magic') state.combatPreset = s.combatPreset;
+      if (s.scores) {
+        for (const k of TYPE_KEYS) {
+          if (!Array.isArray(s.scores[k])) continue;
+          const len = data.types[k].modifiers.length;
+          for (let i = 0; i < Math.min(len, s.scores[k].length); i++) {
+            const v = Number(s.scores[k][i]);
+            if (Number.isFinite(v) && v > 0) state.scores[k][i] = v;
+          }
+        }
+      }
+    }
+  } catch (e) { /* 忽略存档异常 */ }
+
+  function save() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        type: state.type, slots: state.slots,
+        thMod: state.thMod, thEff: state.thEff,
+        minReshape: state.minReshape, minReforge: state.minReforge,
+        combatPreset: state.combatPreset, scores: state.scores
+      }));
+    } catch (e) { /* ignore */ }
+  }
+
+  // ----- DOM -----
+  const $ = (s) => document.querySelector(s);
+  const typeSeg = $('#typeSeg');
+  const slotSeg = $('#slotSeg');
+  const thModInput = $('#thMod');
+  const thEffInput = $('#thEff');
+  const minReshapeInput = $('#minReshape');
+  const minReforgeInput = $('#minReforge');
+  const poolInfoText = $('#poolInfoText');
+  const modList = $('#modList');
+  const searchInput = $('#searchInput');
+  const clearBtn = $('#clearScores');
+  const presetRow = $('#presetRow');
+  const resultsBody = $('#resultsBody');
+  const calcStatus = $('#calcStatus');
+  const noteSlots = $('#noteSlots');
+
+  thModInput.value = state.thMod;
+  thEffInput.value = state.thEff;
+  minReshapeInput.value = state.minReshape;
+  minReforgeInput.value = state.minReforge;
+
+  // ----- 工具函数 -----
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function fmtPct(p) {
+    if (!(p > 0)) return '0%';
+    if (p >= 1) return '100%';
+    const pct = p * 100;
+    let s;
+    if (pct >= 1) s = pct.toFixed(2);
+    else if (pct >= 0.01) s = pct.toFixed(4);
+    else s = pct.toPrecision(3);
+    if (s.indexOf('e') < 0 && s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+    return s + '%';
+  }
+  function fmtExpect(x) {
+    if (!Number.isFinite(x)) return '—';
+    if (x >= 1e9) return x.toExponential(2);
+    if (x >= 100) return Math.round(x).toLocaleString('zh-CN');
+    return x.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  }
+  function fmtInt(n) {
+    if (!Number.isFinite(n)) return '—';
+    return Math.round(n).toLocaleString('zh-CN');
+  }
+  function fmtThreshold(v) {
+    if (!Number.isFinite(v)) return '';
+    if (Number.isInteger(v)) return String(v);
+    return String(Math.round(v * 1e6) / 1e6);
+  }
+
+  // ----- 渲染：设置区 -----
+  function syncSegs() {
+    typeSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.type === state.type));
+    slotSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', +b.dataset.slots === state.slots));
+    const t = data.types[state.type];
+    poolInfoText.textContent =
+      TYPE_LABEL[state.type] + '词缀池：' + t.modifiers.length + ' 条词条 · 权重和 ' + (Math.round(typeTotalWeight(t) * 100) / 100) +
+      ' · 每次不放回抽取 ' + state.slots + ' 条（不重复）';
+    noteSlots.textContent = String(state.slots);
+    syncPresetUI();
+  }
+
+  // 权重和由数据实时求和（改 data/modifiers.js 里的权重后自动生效）
+  const typeWeightCache = {};
+  function typeTotalWeight(t) {
+    const key = t === data.types.combat ? 'combat' : 'skilling';
+    if (typeWeightCache[key] == null) {
+      typeWeightCache[key] = t.modifiers.reduce(function (a, m) { return a + Number(m.w); }, 0);
+    }
+    return typeWeightCache[key];
+  }
+
+  function syncPresetUI() {
+    presetRow.classList.toggle('hidden', state.type !== 'combat');
+    presetRow.querySelectorAll('button[data-preset]').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.preset === state.combatPreset);
+    });
+  }
+
+  function applyCombatPreset(preset) {
+    const ids = COMBAT_PRESETS[preset];
+    if (!ids) return;
+    const t = data.types.combat;
+    const set = new Set(ids);
+    state.scores.combat = t.modifiers.map(function (m) { return set.has(m.id) ? 1 : 0; });
+    state.combatPreset = preset;
+    save();
+    renderModList();
+    syncPresetUI();
+    scheduleCompute(30);
+  }
+
+  function renderModList() {
+    const t = data.types[state.type];
+    const scores = state.scores[state.type];
+    const totalW = typeTotalWeight(t);
+    modList.innerHTML = t.modifiers.map((m, i) => {
+      const pct = (m.w / totalW * 100);
+      const pctText = pct >= 1 ? pct.toFixed(2) : pct.toFixed(3);
+      const desc = m.desc
+        ? '<div class="mod-desc" title="说明中的数值为 1 级数值，随等级按倍率放大"><span class="mod-desc-tag">效果</span><span class="mod-desc-text">' + esc(fmtDesc(m)) + '</span></div>'
+        : '';
+      return '<div class="mod-row' + (scores[i] > 0 ? ' scored' : '') + (desc ? ' has-desc' : '') + '" data-i="' + i + '" data-search="' + esc((m.zh + ' ' + m.en).toLowerCase()) + '">' +
+        '<input class="score-input" type="number" min="0" step="any" inputmode="decimal" value="' + scores[i] + '" aria-label="' + esc(m.zh) + ' 得分">' +
+        '<div class="mod-name"><span class="zh">' + esc(m.zh) + '</span><span class="en">' + esc(m.en) + '</span></div>' +
+        '<div class="mod-tags"><span class="tag ' + (m.scope === 'universal' ? 'universal' : 'specific') + '">' + (m.scope === 'universal' ? '通用' : '限定') + '</span>' +
+        (m.special ? '<span class="tag special">★ 特殊</span>' : '') + '</div>' +
+        '<div class="mod-meta"><span class="w">权重 ' + m.w + '</span><span class="pct">' + pctText + '%</span></div>' +
+        desc +
+        '</div>';
+    }).join('');
+    applyFilter();
+  }
+
+  function fmtDesc(m) {
+    const val = Number(m.v) || 0;
+    const valText = m.pct ? (val * 100).toFixed(2) + '%' : String(Math.round(val * 100) / 100);
+    return String(m.desc)
+      .replace(/\{\{value\}\}/g, valText)
+      .replace(/\{\{maxHitpoints\}\}/g, '10000');
+  }
+
+  function applyFilter() {
+    const q = state.query.trim().toLowerCase();
+    const rows = modList.children;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      row.classList.toggle('hidden', q !== '' && row.dataset.search.indexOf(q) < 0);
+    }
+  }
+
+  // ----- 渲染：结果区 -----
+  function fmtDurationParts(minutes) {
+    if (!Number.isFinite(minutes)) return [{ v: '—', u: '' }];
+    if (minutes <= 0) return [{ v: '0', u: '分钟' }];
+    if (minutes < 60) {
+      let s = (minutes >= 10 ? Math.round(minutes * 10) / 10 : Math.round(minutes * 100) / 100).toString();
+      return [{ v: s, u: '分钟' }];
+    }
+    let total = Math.round(minutes);
+    const d = Math.floor(total / 1440); total -= d * 1440;
+    const h = Math.floor(total / 60); total -= h * 60;
+    const m = total;
+    const parts = [];
+    if (d) parts.push({ v: d.toLocaleString('zh-CN'), u: '天' });
+    if (h) parts.push({ v: String(h), u: '小时' });
+    if (m || parts.length === 0) parts.push({ v: String(m), u: '分钟' });
+    return parts;
+  }
+  function durationHTML(minutes) {
+    return fmtDurationParts(minutes).map(function (p) {
+      return '<strong>' + p.v + '</strong>' + (p.u ? '<span class="stat-u">' + p.u + '</span>' : '');
+    }).join('');
+  }
+  function confCell(q, n) {
+    return '<div class="stat" title="累计达标概率达到 ' + q + '% 所需的最少宝珠数">' +
+      '<span class="stat-k">' + q + '%</span>' +
+      '<span class="stat-v"><strong>' + fmtInt(n) + '</strong><span class="stat-u">颗</span></span>' +
+      '</div>';
+  }
+  function orbCardHTML(name, cap, s, cls, orbMinutes) {
+    if (!(s.p > 0)) {
+      return '<div class="orb-card dead ' + cls + '">' +
+        '<div class="orb-head">' +
+          '<span class="orb-badge">' + name + '</span>' +
+          '<span class="orb-cap">' + cap + '</span>' +
+          '<span class="orb-p"><span class="k">单次达标概率</span><strong>0%</strong></span>' +
+        '</div>' +
+        '<div class="orb-dead"><span>当前基准分无法达到（单次达标概率为 0）</span></div>' +
+        '</div>';
+    }
+    return '<div class="orb-card ' + cls + '">' +
+      '<div class="orb-head">' +
+        '<span class="orb-badge">' + name + '</span>' +
+        '<span class="orb-cap">' + cap + '</span>' +
+        '<span class="orb-p"><span class="k">单次达标概率</span><strong>' + fmtPct(s.p) + '</strong></span>' +
+      '</div>' +
+      '<div class="stat-grid">' +
+        '<div class="stat stat-main"><span class="stat-k">期望宝珠数</span><span class="stat-v"><strong>' + fmtExpect(s.expected) + '</strong><span class="stat-u">颗</span></span></div>' +
+        '<div class="stat stat-time" title="期望宝珠数 × 单颗宝珠 ictime"><span class="stat-k">期望 ictime（合计）</span><span class="stat-v">' + durationHTML(s.expected * orbMinutes) + '</span></div>' +
+      '</div>' +
+      '<div class="conf-row">' +
+        '<div class="conf-label"><span class="k">置信度</span><span class="s">累计</span></div>' +
+        '<div class="conf-grid">' +
+          confCell(60, s.n60) +
+          confCell(75, s.n75) +
+          confCell(90, s.n90) +
+        '</div>' +
+      '</div>' +
+      '</div>';
+  }
+
+  function scoreBlockHTML(kind, title, desc, th, reshapeS, reforgeS, minReshape, minReforge) {
+    const className = kind === 'mod' ? 'kind-mod' : 'kind-eff';
+    let body;
+    if (!Number.isFinite(th)) {
+      body = '<div class="empty-hint"><span>请输入' + title + '基准分</span></div>';
+    } else {
+      body = orbCardHTML('重塑宝珠', '等级 1–4 级', reshapeS, 'reshape', minReshape) +
+             orbCardHTML('重铸宝珠', '等级 1–6 级', reforgeS, 'reforge', minReforge);
+    }
+    const bench = Number.isFinite(th)
+      ? '<span class="score-bench"><span>基准</span><span class="mono">≥</span><strong>' + esc(fmtThreshold(th)) + '</strong></span>'
+      : '';
+    return '<div class="score-block ' + className + '">' +
+      '<div class="score-head">' +
+        '<span class="score-title"><i class="dot"></i><span>' + title + '</span><span class="score-desc">' + desc + '</span></span>' +
+        bench +
+      '</div>' +
+      body +
+      '</div>';
+  }
+
+  function renderResults(res, thMod, thEff, minReshape, minReforge) {
+    resultsBody.innerHTML =
+      scoreBlockHTML('mod', '词条分', '只看词条类型', thMod, res.reshape.mod, res.reforge.mod, minReshape, minReforge) +
+      scoreBlockHTML('eff', '效果分', '打分 × 等级倍率', thEff, res.reshape.eff, res.reforge.eff, minReshape, minReforge);
+  }
+
+  // ----- 计算调度 -----
+  let calcToken = 0;
+  let calcTimer = null;
+
+  function parseThreshold(str) {
+    if (typeof str !== 'string' || str.trim() === '') return Infinity;
+    const v = Number(str);
+    return Number.isFinite(v) ? v : Infinity;
+  }
+  function parseMinutes(str) {
+    if (typeof str !== 'string' || str.trim() === '') return 0;
+    const v = Number(str);
+    return Number.isFinite(v) && v >= 0 ? v : 0;
+  }
+
+  function scheduleCompute(delay) {
+    clearTimeout(calcTimer);
+    calcStatus.textContent = '等待计算…';
+    resultsBody.classList.add('computing');
+    calcTimer = setTimeout(runCompute, delay == null ? 260 : delay);
+  }
+
+  function runCompute() {
+    const token = ++calcToken;
+    const t = data.types[state.type];
+    const scores = state.scores[state.type];
+    const modifiers = t.modifiers.map((m, i) => ({ weight: m.w, score: scores[i] || 0 }));
+    const thMod = parseThreshold(state.thMod);
+    const thEff = parseThreshold(state.thEff);
+    const minReshape = parseMinutes(state.minReshape);
+    const minReforge = parseMinutes(state.minReforge);
+
+    calcStatus.textContent = '计算中…';
+    resultsBody.classList.add('computing');
+
+    setTimeout(function () {
+      if (token !== calcToken) return;
+      let res;
+      try {
+        res = computeAll({ modifiers: modifiers, slots: state.slots, thresholdMod: thMod, thresholdEff: thEff });
+      } catch (err) {
+        calcStatus.textContent = '计算出错：' + (err && err.message ? err.message : err);
+        resultsBody.classList.remove('computing');
+        return;
+      }
+      renderResults(res, thMod, thEff, minReshape, minReforge);
+      calcStatus.textContent = '精确计算 · ' + (res.ms < 10 ? res.ms.toFixed(1) : Math.round(res.ms)) + ' ms';
+      resultsBody.classList.remove('computing');
+    }, 30);
+  }
+
+  // ----- 事件绑定 -----
+  typeSeg.addEventListener('click', function (e) {
+    const btn = e.target.closest('button[data-type]');
+    if (!btn || btn.dataset.type === state.type) return;
+    state.type = btn.dataset.type;
+    save();
+    syncSegs();
+    renderModList();
+    scheduleCompute(30);
+  });
+
+  slotSeg.addEventListener('click', function (e) {
+    const btn = e.target.closest('button[data-slots]');
+    if (!btn) return;
+    const n = +btn.dataset.slots;
+    if (n === state.slots) return;
+    state.slots = n;
+    save();
+    syncSegs();
+    scheduleCompute();
+  });
+
+  thModInput.addEventListener('input', function () {
+    state.thMod = thModInput.value;
+    save();
+    scheduleCompute();
+  });
+  thEffInput.addEventListener('input', function () {
+    state.thEff = thEffInput.value;
+    save();
+    scheduleCompute();
+  });
+
+  minReshapeInput.addEventListener('input', function () {
+    state.minReshape = minReshapeInput.value;
+    save();
+    scheduleCompute();
+  });
+  minReforgeInput.addEventListener('input', function () {
+    state.minReforge = minReforgeInput.value;
+    save();
+    scheduleCompute();
+  });
+
+  modList.addEventListener('input', function (e) {
+    const el = e.target;
+    if (!el.classList || !el.classList.contains('score-input')) return;
+    const row = el.closest('.mod-row');
+    const i = +row.dataset.i;
+    let v = parseFloat(el.value);
+    if (!Number.isFinite(v) || v < 0) v = 0;
+    state.scores[state.type][i] = v;
+    row.classList.toggle('scored', v > 0);
+    if (state.type === 'combat' && state.combatPreset) {
+      state.combatPreset = null;
+      syncPresetUI();
+    }
+    save();
+    scheduleCompute();
+  });
+
+  modList.addEventListener('change', function (e) {
+    const el = e.target;
+    if (!el.classList || !el.classList.contains('score-input')) return;
+    const row = el.closest('.mod-row');
+    const i = +row.dataset.i;
+    const v = state.scores[state.type][i];
+    el.value = String(v);
+    row.classList.toggle('scored', v > 0);
+  });
+
+  searchInput.addEventListener('input', function () {
+    state.query = searchInput.value;
+    applyFilter();
+  });
+
+  clearBtn.addEventListener('click', function () {
+    state.scores[state.type].fill(0);
+    if (state.type === 'combat') state.combatPreset = null;
+    save();
+    renderModList();
+    syncPresetUI();
+    scheduleCompute(30);
+  });
+
+  presetRow.addEventListener('click', function (e) {
+    const btn = e.target.closest('button[data-preset]');
+    if (!btn) return;
+    applyCombatPreset(btn.dataset.preset);
+  });
+
+  // ----- 启动 -----
+  syncSegs();
+  renderModList();
+  runCompute();
+})();
+</script>
+</body>
+</html>
