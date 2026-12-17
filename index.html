@@ -194,7 +194,7 @@
 
   .mod-row {
     display: grid;
-    grid-template-columns: 68px minmax(0, 1fr) auto 96px;
+    grid-template-columns: 68px minmax(0, 1fr) auto 116px;
     align-items: center; gap: 10px;
     padding: 7px 8px; border-radius: 10px;
     border-bottom: 1px solid var(--line-soft);
@@ -217,7 +217,12 @@
     color: #bae6fd;
   }
   .mod-name { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+  .mod-name .name-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
   .mod-name .zh { font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mod-name .g1 {
+    flex: 0 0 auto; font-family: var(--mono); font-size: 11.5px; font-weight: 600;
+    color: #7dd3fc; white-space: nowrap; letter-spacing: 0;
+  }
   .mod-row.scored .mod-name .zh { color: #e0f2fe; font-weight: 600; }
   .mod-name .en { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mod-tags { display: flex; align-items: center; gap: 4px; }
@@ -234,7 +239,7 @@
   .mod-meta .pct { font-size: 11px; color: var(--dim); font-family: var(--mono); white-space: nowrap; }
 
   .mod-row.has-desc { row-gap: 5px; }
-  .mod-row.has-desc .score-input { align-self: center; }
+  .mod-row.has-desc .score-input { grid-row: 1 / span 2; align-self: center; }
   .mod-desc {
     grid-column: 2 / -1;
     display: flex; align-items: flex-start; gap: 6px;
@@ -982,12 +987,14 @@ if (typeof module !== 'undefined' && module.exports) {
     modList.innerHTML = t.modifiers.map((m, i) => {
       const pct = (m.w / totalW * 100);
       const pctText = pct >= 1 ? pct.toFixed(2) : pct.toFixed(3);
+      const vNum = Number(m.v) || 0;
+      const g1Text = m.pct ? (vNum * 100).toFixed(2) + '%' : vNum.toFixed(2);
       const desc = m.desc
         ? '<div class="mod-desc" title="说明中的数值为 1 级数值，随等级按倍率放大"><span class="mod-desc-tag">效果</span><span class="mod-desc-text">' + esc(fmtDesc(m)) + '</span></div>'
         : '';
       return '<div class="mod-row' + (scores[i] > 0 ? ' scored' : '') + (desc ? ' has-desc' : '') + '" data-i="' + i + '" data-search="' + esc((m.zh + ' ' + m.en).toLowerCase()) + '">' +
         '<input class="score-input" type="number" min="0" step="any" inputmode="decimal" value="' + scores[i] + '" aria-label="' + esc(m.zh) + ' 得分">' +
-        '<div class="mod-name"><span class="zh">' + esc(m.zh) + '</span><span class="en">' + esc(m.en) + '</span></div>' +
+        '<div class="mod-name"><div class="name-line"><span class="zh">' + esc(m.zh) + '</span><span class="g1" title="1 级数值（基础值），随等级按倍率放大">1级 ' + g1Text + '</span></div><span class="en">' + esc(m.en) + '</span></div>' +
         '<div class="mod-tags"><span class="tag ' + (m.scope === 'universal' ? 'universal' : 'specific') + '">' + (m.scope === 'universal' ? '通用' : '限定') + '</span>' +
         (m.special ? '<span class="tag special">★ 特殊</span>' : '') + '</div>' +
         '<div class="mod-meta"><span class="w">权重 ' + m.w + '</span><span class="pct">' + pctText + '%</span></div>' +
