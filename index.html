@@ -537,6 +537,9 @@
         <h2 class="card-title"><span class="step">2</span><span>词条打分</span><span class="hint">给每条词条赋分，默认 0 分</span></h2>
         <div class="list-tools">
           <input class="search-input" id="searchInput" type="search" placeholder="搜索词条（中文 / 英文）" aria-label="搜索词条">
+          <button class="ghost-btn" id="exportScores" type="button"><span>导出打分</span></button>
+          <button class="ghost-btn" id="importScores" type="button"><span>导入打分</span></button>
+          <input id="importFile" type="file" accept=".json,application/json" hidden>
           <button class="ghost-btn" id="clearScores" type="button"><span>全部清零</span></button>
         </div>
       </div>
@@ -583,7 +586,7 @@
         <li><span class="hl">特殊词条说明</span>：词条下方的效果说明取自参考站，说明中的数值按 1 级显示（随等级按倍率放大）。</li>
         <li><span class="hl">其他灵珠</span>：<span class="mono">突变</span> 随机挑 2 条未锁定词条整条重掷（类型 + 等级，上限 6）；<span class="mono">专注</span> 勾选最多 10 条词条使权重 ×5，重掷全部类型但保留等级（最多使用 10 颗）；<span class="mono">置换</span> 未锁定词条的等级随机互换（类型不变）；<span class="mono">调谐</span> 每条未锁定词条独立 65% 降 1 级 / 15% 升 1 级 / 20% 不变；<span class="mono">锁定</span> 锁定一条 6 级词条，此后所有灵珠都不影响它。</li>
         <li><span class="hl">接受 / 放弃</span>：每次使用灵珠后都可以接受或放弃，放弃则符石保持原样，灵珠照样消耗。</li>
-        <li><span class="hl">方案优化</span>：按当前打分与「效果分基准」模拟比较各种灵珠的组合与顺序，给出「效果分达标前提下 ictime 最低」的方案（蒙特卡洛近似最优；词条分基准不参与本区判定）。初始符石视为一颗刚洗出的符石；「期望 ictime」包含放弃与被上限截断的浪费。专注按「有分且权重 ≥ 1 的词条中权重最高的 10 条」自动勾选。</li>
+        <li><span class="hl">方案优化</span>：按当前打分与「效果分基准」模拟比较各种灵珠的组合与顺序，给出「效果分达标前提下 ictime 最低」的方案（蒙特卡洛近似最优；词条分基准不参与本区判定）。初始符石是刚诞生、还没有任何词条的空符石（所以第一步必然是重塑 / 重铸整轮重洗，锁定 / 突变 / 专注 / 置换 / 调谐都不可能起手）；「期望 ictime」包含放弃与被上限截断的浪费。专注按「有分且权重 ≥ 1 的词条中权重最高的 10 条」自动勾选。</li>
         <li><span class="hl">置信度 60% / 75% / 90%</span> = 累计达标概率首次达到该比例所需的最少灵珠数。词缀库与权重在独立的 data/modifiers.js 中，可单独调整。</li>
       </ul>
     </div>
@@ -1018,6 +1021,9 @@ function applyOrb(sim, st, orb, rnd, focusMask, focusUsed) {
   const mask = sim.mask, mult = sim.mult, out = sim.draw;
   sim.tmpLock = lock;
 
+  // 空符石（还没有词条）只能用整轮重洗，其它灵珠无从下手
+  if (st.idx[0] < 0 && orb !== 'reforge' && orb !== 'reshape') return false;
+
   if (orb === 'reforge' || orb === 'reshape') {
     if (unN === 0) return false;
     mask.fill(0);
@@ -1120,6 +1126,7 @@ function scoreInto(sim, idx, gr, k) {
   const buf = sim.scoreBuf;
   let ms = 0, es = 0;
   for (let p = 0; p < k; p++) {
+    if (idx[p] < 0) continue;   // 空槽位不计分
     const s = sim.sc[idx[p]];
     ms += s;
     es += s * GRADE_MULTS[gr[p] - 1];
@@ -1245,19 +1252,20 @@ function optimizeOrbs(opts) {
   let workCap = 2000000;   // 搜索阶段的操作预算
   const workBudget = Math.max(600000, opts.opBudget || 6500000);
 
-  function rollFresh() {
+  // 初始符石：刚诞生，词条是空的（idx = -1、等级 0），必须先整轮重洗才有词条。
+  // 因此锁定 / 突变 / 专注 / 置换 / 调谐 都不能作为第一步。
+  function resetStone() {
     sim.mask.fill(0);
     sim.mult.fill(1);
-    drawTypes(sim, k, sim.draw, rnd);
     for (let i = 0; i < k; i++) {
-      st.idx[i] = sim.draw[i] >= 0 ? sim.draw[i] : 0;
-      st.gr[i] = sampleGrade(6, rnd);
+      st.idx[i] = -1;
+      st.gr[i] = 0;
     }
     st.lock = -1;
   }
 
   function runTrial(plan, costLimit, opLimit) {
-    rollFresh();
+    resetStone();
     const s0 = scoreInto(sim, st.idx, st.gr, k);
     let ms = s0[0], es = s0[1];
     let curPot = pot(ms, es);
@@ -1373,19 +1381,21 @@ function optimizeOrbs(opts) {
     const p = [];
     for (const o of plan) if (p[p.length - 1] !== o) p.push(o);
     if (!p.length) return;
+    // 初始符石是空的：第一步必须是整轮重洗（重塑 / 重铸），否则什么都没得动
+    if (p[0] !== 'reforge' && p[0] !== 'reshape') return;
     const key = p.join('>');
     if (seen.has(key)) return;
     seen.add(key);
     cands.push(p);
   }
   for (const a of ORB_KEYS) push([a]);
-  // 两段组合：按第二段分组生成，让不同起手宝珠均匀分布在前面，避免预算截断时偏向某几个
+  // 两段组合：按第二段分组生成，让不同起手灵珠均匀分布在前面，避免预算截断时偏向某几个
   for (const b of ORB_KEYS) for (const a of ORB_KEYS) push([a, b]);
-  for (const a of ORB_KEYS) push(['lock', a]);
-  push(['lock', 'mutation', 'attunement']);
-  push(['lock', 'reforge', 'attunement']);
-  push(['lock', 'focus', 'attunement']);
-  push(['lock', 'reforge', 'mutation']);
+  // 三段组合：洗出 4 条词条之后的常见连招
+  for (const b of ORB_KEYS) for (const a of ['lock', 'focus', 'mutation', 'exchange', 'attunement']) push(['reshape', a, b]);
+  push(['reshape', 'lock', 'mutation', 'attunement']);
+  push(['reforge', 'lock', 'mutation', 'attunement']);
+  push(['reshape', 'lock', 'reforge', 'attunement']);
 
   // 阶段 1：粗筛（带时间预算，避免极难目标把页面卡住）
   const budget = opts.timeBudgetMs || 9000;
@@ -1442,10 +1452,22 @@ function optimizeOrbs(opts) {
     if (finalNames.has(key)) continue;
     finalNames.add(key);
     finalPlans.push(r.plan);
-    if (finalPlans.length >= 6) break;
+    if (finalPlans.length >= 5) break;
   }
-  const finalRes = finalPlans.map((p) => evalPlan(p, finalTrials, opts.finalBudget || 1500000));
+  let finalRes = finalPlans.map((p) => evalPlan(p, finalTrials, opts.finalBudget || 2000000));
+  // 某些步骤在实际模拟里根本不会触发（例如重塑等级上限 4，永远凑不出 6 级词条去锁定），
+  // 这类方案写出来会误导人（看着像用了锁定灵珠，其实一颗都没用），直接剔除。
+  const inert = (r) => r.plan.some((o, i) => i > 0 && (r.avgByOrb[o] || 0) < 0.02);
+  finalRes = finalRes.filter((r) => !inert(r));
   finalRes.sort((a, b) => a.score - b.score);
+
+  // 模拟结果与解析解（纯重塑 / 纯重铸，数值与右侧卡片完全一致）差距在 5% 以内时，
+  // 说明差距只是蒙特卡洛噪声，优先展示解析解，避免同一件事在两个地方给出不同数字。
+  const bestSim = finalRes.find((r) => !r.analytic && isFinite(r.meanCost));
+  const bestAnalytic = finalRes.find((r) => r.analytic && isFinite(r.meanCost));
+  if (bestSim && bestAnalytic && bestAnalytic.meanCost <= bestSim.meanCost * 1.05) {
+    finalRes = [bestAnalytic].concat(finalRes.filter((r) => r !== bestAnalytic));
+  }
 
   // 锁定方案只有明显更省钱时才推荐（否则视为噪声，避免误导）
   const nonLockBest = finalRes.find((r) => r.plan.indexOf('lock') < 0 && isFinite(r.meanCost));
@@ -1599,6 +1621,9 @@ if (typeof module !== 'undefined' && module.exports) {
   const searchInput = $('#searchInput');
   const clearBtn = $('#clearScores');
   const presetRow = $('#presetRow');
+  const exportBtn = $('#exportScores');
+  const importBtn = $('#importScores');
+  const importFile = $('#importFile');
   const resultsBody = $('#resultsBody');
   const calcStatus = $('#calcStatus');
   const noteSlots = $('#noteSlots');
@@ -2010,6 +2035,8 @@ if (typeof module !== 'undefined' && module.exports) {
     const baseCost = (1 / res.pFresh) * costs.reforge;   // 只用重铸的期望耗时
     const save = baseCost > 0 && isFinite(baseCost) ? Math.max(0, 1 - best.meanCost / baseCost) : 0;
 
+    // 2 年内几乎做不到时，别摆出几百万天这种没法看的数字
+    const hopeless = best.successRate < 0.05;
     const steps = best.plan.map(function (o, i) {
       const extra = o === 'focus' ? '（本次自动勾选 ' + res.focusPicks.length + ' 条有分词条）' : '';
       const lockNote = o === 'lock' ? '（当前没有 6 级满分词条就跳过这一步）' : '';
@@ -2019,11 +2046,12 @@ if (typeof module !== 'undefined' && module.exports) {
         : (lastRoll
           ? '反复使用：不达标就一直洗（整轮重洗每颗都是全新 4 条，不用接受半成品）'
           : '反复使用：结果比当前好就接受，否则放弃、进入下一步');
+      const perUse = !hopeless && best.avgByOrb && best.avgByOrb[o] ? ' · 平均每达成一次用 ' + fmtExpect(best.avgByOrb[o]) + ' 颗' : '';
       return '<div class="opt-step">' +
         '<div class="opt-step-h"><span class="n">' + (i + 1) + '</span>' +
           '<span class="hl-orb">' + (ORB_LABELS[o] || o) + '灵珠</span>' +
           '<span class="opt-eff">' + esc(ORB_EFFECT[o] || '') + '</span>' + (extra ? '<span class="opt-eff">' + esc(extra) + '</span>' : '') + '</div>' +
-        '<div class="opt-step-b">' + tail + '</div>' +
+        '<div class="opt-step-b">' + tail + perUse + '</div>' +
       '</div>';
     }).join('');
 
@@ -2032,26 +2060,30 @@ if (typeof module !== 'undefined' && module.exports) {
       const tip = r.plan.map(function (o) { return (ORB_LABELS[o] || o) + '：' + (ORB_EFFECT[o] || ''); }).join('\n');
       return '<tr class="' + (i === 0 ? 'best' : '') + '">' +
         '<td class="name" title="' + esc(tip) + '">' + esc(r.label) + '</td>' +
-        '<td class="num">' + esc(durationPartsText(r.meanCost)) + '</td>' +
+        '<td class="num">' + (r.successRate < 0.05 ? '&gt; 2 年' : esc(durationPartsText(r.meanCost))) + '</td>' +
         '<td class="num">' + (r.successRate * 100).toFixed(r.successRate >= 0.9995 ? 0 : 1) + '%</td>' +
-        '<td class="num">' + fmtExpect(r.meanOps) + '</td>' +
+        '<td class="num">' + (r.successRate < 0.05 ? '—' : fmtExpect(r.meanOps)) + '</td>' +
         '</tr>';
     }).join('');
 
     optBody.innerHTML =
       '<div class="opt-head"><span class="opt-plan">' + esc(best.label) + '</span><span class="opt-pill">推荐</span></div>' +
       '<div class="stat-grid">' +
-        '<div class="stat stat-main"><span class="stat-k">期望 ictime</span><span class="stat-v">' + durationHTML(best.meanCost) + '</span></div>' +
-        '<div class="stat stat-time"><span class="stat-k">期望灵珠数</span><span class="stat-v"><strong>' + fmtExpect(best.meanOps) + '</strong><span class="stat-u">颗</span></span></div>' +
+        '<div class="stat stat-main"><span class="stat-k">期望 ictime</span><span class="stat-v">' + (hopeless ? '<strong>&gt; 2 年</strong>' : durationHTML(best.meanCost)) + '</span></div>' +
+        '<div class="stat stat-time"><span class="stat-k">期望灵珠数</span><span class="stat-v">' + (hopeless ? '<strong>—</strong>' : '<strong>' + fmtExpect(best.meanOps) + '</strong><span class="stat-u">颗</span>') + '</span></div>' +
       '</div>' +
-      '<div class="opt-sub">对比：只用重铸约需 ' + durationPartsText(baseCost) + '，本方案省 ' + (save * 100).toFixed(save >= 0.995 ? 0 : 1) + '%' +
-        '<br>平均消耗：' + esc(orbCountText(best.avgByOrb)) + ' · 2 年内达标率 ' + (best.successRate * 100).toFixed(best.successRate >= 0.9995 ? 0 : 1) + '%' + (best.analytic ? '（解析解）' : '（模拟 ' + best.trials + ' 次）') + '</div>' +
-      (best.successRate < 0.9
-        ? '<div class="opt-warn">⚠ 2 年内达标率只有 ' + (best.successRate * 100).toFixed(0) + '%，实际耗时可能远超上表；建议调低基准分，或放宽灵珠 ictime</div>'
-        : '') +
+      (hopeless
+        ? '<div class="opt-sub">该基准分在 2 年内基本做不到（最优方案达标率只有 ' + (best.successRate * 100).toFixed(1) + '%），期望 ictime 已远超 2 年，不再显示具体数字。</div>'
+        : '<div class="opt-sub">对比：只用重铸约需 ' + durationPartsText(baseCost) + '，本方案省 ' + (save * 100).toFixed(save >= 0.995 ? 0 : 1) + '%' +
+          '<br>平均消耗：' + esc(orbCountText(best.avgByOrb)) + ' · 2 年内达标率 ' + (best.successRate * 100).toFixed(best.successRate >= 0.9995 ? 0 : 1) + '%' + (best.analytic ? '（解析解）' : '（模拟 ' + best.trials + ' 次）') + '</div>') +
+      (hopeless
+        ? '<div class="opt-warn">⚠ 2 年内几乎达标不了：建议调低效果分基准，或放大灵珠的 ictime 上限再试</div>'
+        : (best.successRate < 0.9
+          ? '<div class="opt-warn">⚠ 2 年内达标率只有 ' + (best.successRate * 100).toFixed(0) + '%，实际耗时可能远超上表；建议调低基准分，或放宽灵珠 ictime</div>'
+          : '')) +
       '<div class="opt-steps">' + steps + '</div>' +
       '<table class="opt-table"><thead><tr><th>备选方案</th><th class="num">期望 ictime</th><th class="num" title="2 年内达标率">达标率</th><th class="num">颗数</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-      '<div class="opt-note">方案由蒙特卡洛模拟比较（近似最优，非严格最优解）；「期望 ictime」含放弃结果的浪费，单次模拟上限 2 年（超出按未达标计）。锁定灵珠按 ' +
+      '<div class="opt-note">方案由蒙特卡洛模拟比较（近似最优，非严格最优解）；纯重塑 / 纯重铸为解析解，数值与右侧「计算结果」完全一致，模拟方案与它差距不到 5% 时不推荐模拟方案。实际没用到的步骤会被剔除（例如重塑等级上限 4，永远凑不出 6 级词条去锁定）。「期望 ictime」含放弃结果的浪费，单次模拟上限 2 年（超出按未达标计）。锁定灵珠按 ' +
         (costs.lock >= 1440 ? (costs.lock / 1440).toFixed(costs.lock % 1440 === 0 ? 0 : 1) + ' 天' : Math.round(costs.lock) + ' 分钟') + ' / 颗计。</div>';
   }
 
@@ -2137,6 +2169,92 @@ if (typeof module !== 'undefined' && module.exports) {
     const btn = e.target.closest('button[data-preset]');
     if (!btn) return;
     applyCombatPreset(btn.dataset.preset);
+  });
+
+  // ----- 打分配置导入 / 导出 -----
+  function flashHint(text) {
+    const hint = presetRow.querySelector('.preset-hint');
+    if (!hint) return;
+    if (!hint.dataset.orig) hint.dataset.orig = hint.textContent;
+    hint.textContent = text;
+    clearTimeout(flashHint.timer);
+    flashHint.timer = setTimeout(function () { hint.textContent = hint.dataset.orig; }, 2600);
+  }
+
+  function scoreMapOf(type) {
+    const t = data.types[type];
+    const sc = state.scores[type];
+    const out = {};
+    t.modifiers.forEach(function (m, i) { if (sc[i] > 0) out[m.id] = sc[i]; });
+    return out;
+  }
+
+  function applyScoreMap(type, map) {
+    if (!map || typeof map !== 'object') return 0;
+    const t = data.types[type];
+    const byKey = {};
+    t.modifiers.forEach(function (m, i) {
+      byKey[m.id] = i;
+      if (m.en && !(m.en in byKey)) byKey[m.en] = i;
+      if (m.zh && !(m.zh in byKey)) byKey[m.zh] = i;
+    });
+    const next = t.modifiers.map(function () { return 0; });
+    let hit = 0;
+    Object.keys(map).forEach(function (k) {
+      const i = byKey[k];
+      if (i === undefined) return;
+      const v = Number(map[k]);
+      if (!Number.isFinite(v) || v <= 0) return;
+      next[i] = v;
+      hit += 1;
+    });
+    state.scores[type] = next;
+    return hit;
+  }
+
+  exportBtn.addEventListener('click', function () {
+    const payload = {
+      ver: 1,
+      app: 'mwi-talisman-scores',
+      savedAt: new Date().toISOString(),
+      scores: { combat: scoreMapOf('combat'), skilling: scoreMapOf('skilling') }
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'mwi-词条打分-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    const n = Object.keys(payload.scores.combat).length + Object.keys(payload.scores.skilling).length;
+    flashHint('已导出 ' + n + ' 条打分');
+  });
+
+  importBtn.addEventListener('click', function () { importFile.click(); });
+
+  importFile.addEventListener('change', function () {
+    const f = importFile.files && importFile.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      let obj = null;
+      try { obj = JSON.parse(String(reader.result)); } catch (err) { obj = null; }
+      if (!obj || typeof obj !== 'object') { flashHint('导入失败：不是合法的 JSON 文件'); return; }
+      const src = obj.scores && typeof obj.scores === 'object' ? obj.scores : obj;
+      const nCombat = applyScoreMap('combat', src.combat);
+      const nSkill = applyScoreMap('skilling', src.skilling);
+      if (!nCombat && !nSkill) { flashHint('导入失败：没匹配到任何词条'); return; }
+      state.combatPreset = null;
+      save();
+      renderModList();
+      syncPresetUI();
+      scheduleCompute(30);
+      flashHint('已导入 ' + (nCombat + nSkill) + ' 条打分');
+    };
+    reader.readAsText(f);
+    importFile.value = '';
   });
 
   // ----- 启动 -----
