@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MWI 符石 · 宝珠计算器</title>
+<title>MWI 符石 · 灵珠计算器</title>
 <style>
   :root {
     --bg: #070b14;
@@ -125,9 +125,12 @@
   .pool-info .dot-mark { color: var(--accent); flex: 0 0 auto; }
 
   .threshold-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .threshold-grid.cols3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .threshold-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .threshold-box label { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
   .threshold-box .ge { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+  .time-note { font-size: 11.5px; color: var(--dim); font-family: var(--mono); line-height: 1.3; min-height: 15px; }
+  .time-note b { color: var(--muted); font-weight: 600; }
   .num-input, .search-input {
     width: 100%; padding: 8px 11px;
     background: #0a1120; border: 1px solid var(--line); border-radius: 10px;
@@ -350,6 +353,57 @@
     color: var(--dim); font-size: 12.5px;
   }
 
+  /* ===== 方案优化 ===== */
+  .btn-primary {
+    padding: 7px 16px; border-radius: 10px; border: 0; cursor: pointer;
+    background: linear-gradient(135deg, #2563eb, #4f46e5); color: #fff;
+    font-size: 13px; font-weight: 650; white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(59, 130, 246, 0.30);
+    transition: filter 0.15s, opacity 0.15s;
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-primary:disabled { opacity: 0.55; cursor: default; box-shadow: none; }
+  .opt-body { display: flex; flex-direction: column; gap: 12px; }
+  .opt-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .opt-plan { font-size: 15.5px; font-weight: 700; color: #e0f2fe; letter-spacing: 0.2px; }
+  .opt-pill {
+    font-size: 11px; padding: 1px 8px; border-radius: 99px;
+    color: #6ee7b7; background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.3);
+  }
+  .opt-sub { font-size: 12px; color: var(--muted); line-height: 1.7; }
+  .opt-steps { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .opt-step { display: flex; flex-direction: column; gap: 2px; }
+  .opt-step-h { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+  .opt-step-b { font-size: 11.5px; color: var(--dim); padding-left: 23px; }
+  .opt-eff {
+    font-size: 11.5px; color: #a5b4fc;
+    background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.22);
+    padding: 0 7px; border-radius: 99px; line-height: 1.7;
+  }
+  .opt-steps .n {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px; margin-right: 0; border-radius: 5px;
+    background: rgba(99, 102, 241, 0.22); color: #a5b4fc;
+    font-size: 10.5px; font-family: var(--mono);
+  }
+  .opt-steps .hl-orb { color: var(--text); font-weight: 650; font-size: 13px; }
+  .opt-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .opt-table th {
+    text-align: left; color: var(--dim); font-weight: 500; font-size: 11.5px;
+    padding: 6px 8px; border-bottom: 1px solid var(--line);
+  }
+  .opt-table td { padding: 6px 8px; border-bottom: 1px solid var(--line-soft); color: var(--muted); font-family: var(--mono); }
+  .opt-table td.name { color: var(--text); font-family: var(--font); }
+  .opt-table td.num { text-align: right; }
+  .opt-table th.num { text-align: right; }
+  .opt-table tr.best td { color: #e0f2fe; }
+  .opt-note { font-size: 11.5px; color: var(--dim); line-height: 1.7; }
+  .opt-warn {
+    font-size: 12px; color: #fcd34d; line-height: 1.7;
+    padding: 7px 10px; border-radius: 9px;
+    background: rgba(251, 191, 36, 0.09); border: 1px solid rgba(251, 191, 36, 0.25);
+  }
+
   /* ===== 说明 ===== */
   .notes { font-size: 12.5px; color: var(--muted); }
   .notes h3 { margin: 0 0 10px; font-size: 13.5px; font-weight: 650; color: var(--text); display: flex; align-items: center; gap: 8px; }
@@ -382,7 +436,7 @@
   <div class="topbar-inner">
     <div class="brand">
       <span class="logo">◆</span>
-      <span class="brand-name">MWI 符石 · 宝珠计算器</span>
+      <span class="brand-name">MWI 符石 · 灵珠计算器</span>
     </div>
     <span class="brand-sub">词缀权重 × 等级权重 · 精确概率计算</span>
   </div>
@@ -433,17 +487,47 @@
       </div>
 
       <div class="time-head">
-        <span>ictime 宝珠耗时</span>
-        <span class="hint">每颗宝珠的 ictime（折算分钟数，相当于它的价格），用于计算期望总耗时</span>
+        <span>ictime 灵珠耗时</span>
+        <span class="hint">每颗灵珠的 ictime（折算分钟数，相当于它的价格），用于计算期望总耗时</span>
       </div>
       <div class="threshold-grid">
         <div class="threshold-box">
-          <label for="minReshape"><span>重塑宝珠</span><span class="ge">分钟 / 颗</span></label>
-          <input class="num-input" id="minReshape" type="number" min="0" step="any" inputmode="decimal" value="59.3">
+          <label for="minReshape"><span>重塑灵珠</span><span class="ge">分钟 / 颗</span></label>
+          <input class="num-input" id="minReshape" type="number" min="0" step="any" inputmode="decimal" value="50">
+          <div class="time-note" id="noteReshape"></div>
         </div>
         <div class="threshold-box">
-          <label for="minReforge"><span>重铸宝珠</span><span class="ge">分钟 / 颗</span></label>
-          <input class="num-input" id="minReforge" type="number" min="0" step="any" inputmode="decimal" value="60">
+          <label for="minReforge"><span>重铸灵珠</span><span class="ge">分钟 / 颗</span></label>
+          <input class="num-input" id="minReforge" type="number" min="0" step="any" inputmode="decimal" value="5760">
+          <div class="time-note" id="noteReforge"></div>
+        </div>
+      </div>
+
+      <div class="threshold-grid cols3" style="margin-top:12px">
+        <div class="threshold-box">
+          <label for="minMutation"><span>突变灵珠</span><span class="ge">分钟 / 颗</span></label>
+          <input class="num-input" id="minMutation" type="number" min="0" step="any" inputmode="decimal" value="43200">
+          <div class="time-note" id="noteMutation"></div>
+        </div>
+        <div class="threshold-box">
+          <label for="minFocus"><span>专注灵珠</span><span class="ge">分钟 / 颗</span></label>
+          <input class="num-input" id="minFocus" type="number" min="0" step="any" inputmode="decimal" value="7200">
+          <div class="time-note" id="noteFocus"></div>
+        </div>
+        <div class="threshold-box">
+          <label for="minExchange"><span>置换灵珠</span><span class="ge">分钟 / 颗</span></label>
+          <input class="num-input" id="minExchange" type="number" min="0" step="any" inputmode="decimal" value="57600">
+          <div class="time-note" id="noteExchange"></div>
+        </div>
+        <div class="threshold-box">
+          <label for="minAttunement"><span>调谐灵珠</span><span class="ge">分钟 / 颗</span></label>
+          <input class="num-input" id="minAttunement" type="number" min="0" step="any" inputmode="decimal" value="100800">
+          <div class="time-note" id="noteAttunement"></div>
+        </div>
+        <div class="threshold-box">
+          <label for="minLock"><span>锁定灵珠</span><span class="ge">分钟 / 颗</span></label>
+          <input class="num-input" id="minLock" type="number" min="0" step="any" inputmode="decimal" value="216000">
+          <div class="time-note" id="noteLock"></div>
         </div>
       </div>
     </div>
@@ -478,16 +562,29 @@
       <div class="results-body" id="resultsBody"></div>
     </div>
 
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title"><span class="step">4</span><span>方案优化</span><span class="hint">达标前提下，ictime 最低的灵珠组合</span></h2>
+        <button class="btn-primary" id="optRun" type="button"><span>搜索最优方案</span></button>
+      </div>
+      <div class="opt-body" id="optBody">
+        <div class="empty-hint"><span>点右上角「搜索最优方案」：按当前打分与基准分，模拟比较各种灵珠的组合与使用顺序</span></div>
+      </div>
+    </div>
+
     <div class="card notes">
       <h3><span>规则说明</span></h3>
       <ul>
-        <li><span class="hl">每次使用宝珠</span>：从当前类型的词缀池中按各自权重「不放回加权抽取」<span id="noteSlots">4</span> 条互不重复的词条，再为每条词条独立掷出等级。</li>
-        <li><span class="hl">等级权重</span>：<span class="mono">G1 : G2 : G3 : G4 : G5 : G6 = 32 : 16 : 8 : 4 : 2 : 1</span>；重塑宝珠上限 4 级（抽到 5 / 6 级按 4 级计），重铸宝珠上限 6 级。</li>
+        <li><span class="hl">每次使用灵珠</span>：从当前类型的词缀池中按各自权重「不放回加权抽取」<span id="noteSlots">4</span> 条互不重复的词条，再为每条词条独立掷出等级。</li>
+        <li><span class="hl">等级权重</span>：<span class="mono">G1 : G2 : G3 : G4 : G5 : G6 = 32 : 16 : 8 : 4 : 2 : 1</span>；重塑灵珠上限 4 级（抽到 5 / 6 级按 4 级计），重铸灵珠上限 6 级。</li>
         <li><span class="hl">词条分</span> = Σ 该词条获得的打分；<span class="hl">效果分</span> = Σ 打分 × 等级倍率 <span class="mono">[1, 1.5, 2, 2.5, 3, 4]</span>。</li>
-        <li><span class="hl">达标</span> = 得分 ≥ 基准分。每颗宝珠都是独立同分布的完整重洗：单次达标概率为 p，期望宝珠数 = <span class="mono">1 / p</span>，N 颗内达标概率 = <span class="mono">1 − (1 − p)^N</span>。</li>
-        <li><span class="hl">期望 ictime</span> = 期望宝珠数 × 单颗宝珠 ictime（重塑默认 59.3 分钟 / 颗，重铸默认 60 分钟 / 颗，可在左侧修改）。</li>
+        <li><span class="hl">达标</span> = 得分 ≥ 基准分。每颗灵珠都是独立同分布的完整重洗：单次达标概率为 p，期望灵珠数 = <span class="mono">1 / p</span>，N 颗内达标概率 = <span class="mono">1 − (1 − p)^N</span>。</li>
+        <li><span class="hl">期望 ictime</span> = 期望灵珠数 × 单颗灵珠 ictime（重塑默认 50 分钟 / 颗，重铸默认 4 天 / 颗，可在左侧修改）。</li>
         <li><span class="hl">特殊词条说明</span>：词条下方的效果说明取自参考站，说明中的数值按 1 级显示（随等级按倍率放大）。</li>
-        <li><span class="hl">置信度 60% / 75% / 90%</span> = 累计达标概率首次达到该比例所需的最少宝珠数。词缀库与权重在独立的 data/modifiers.js 中，可单独调整。</li>
+        <li><span class="hl">其他灵珠</span>：<span class="mono">突变</span> 随机挑 2 条未锁定词条整条重掷（类型 + 等级，上限 6）；<span class="mono">专注</span> 勾选最多 10 条词条使权重 ×5，重掷全部类型但保留等级（最多使用 10 颗）；<span class="mono">置换</span> 未锁定词条的等级随机互换（类型不变）；<span class="mono">调谐</span> 每条未锁定词条独立 65% 降 1 级 / 15% 升 1 级 / 20% 不变；<span class="mono">锁定</span> 锁定一条 6 级词条，此后所有灵珠都不影响它。</li>
+        <li><span class="hl">接受 / 放弃</span>：每次使用灵珠后都可以接受或放弃，放弃则符石保持原样，灵珠照样消耗。</li>
+        <li><span class="hl">方案优化</span>：按当前打分与基准分模拟比较各种灵珠的组合与顺序，给出「达标前提 ictime 最低」的方案（蒙特卡洛近似最优）。初始符石视为一颗刚洗出的符石；「期望 ictime」包含放弃与被上限截断的浪费。专注按「有分且权重 ≥ 1 的词条中权重最高的 10 条」自动勾选。</li>
+        <li><span class="hl">置信度 60% / 75% / 90%</span> = 累计达标概率首次达到该比例所需的最少灵珠数。词缀库与权重在独立的 data/modifiers.js 中，可单独调整。</li>
       </ul>
     </div>
 
@@ -803,8 +900,514 @@ function computeAll(opt) {
   };
 }
 
+/* ============================================================
+ * 第二部分：多宝珠符石模拟器 + 方案优化器
+ * ------------------------------------------------------------
+ * 机制按参考站实现：
+ *   重铸 / 重塑：整轮重洗（等级上限 6 / 4），新词条不与符石上现有任何词条重复
+ *   变异：随机挑 2 条未锁定词条，类型 + 等级（上限 6）整条重掷；
+ *         新词条不与锁定词条、未参与变异的词条重复
+ *   聚焦：被勾选词条的权重 ×5（仅权重 ≥ 1 的普通词条），重掷全部未锁定词条的
+ *         类型（等级保留），新类型不与符石上现有任何词条重复
+ *   交换：未锁定词条的等级随机互换，词条类型不变
+ *   调谐：每条未锁定词条独立判定 65% 降 1 级 / 15% 升 1 级 / 20% 不变（1~6 级）
+ *   锁定：锁定一条 6 级词条，此后所有宝珠都不影响它
+ * 每次用宝珠后都可以接受或放弃；放弃则符石保持原样，宝珠照样消耗。
+ * ============================================================ */
+
+const ORB_KEYS = ['reforge', 'reshape', 'mutation', 'focus', 'exchange', 'attunement'];
+const ORB_LABELS = {
+  reforge: '重铸', reshape: '重塑', mutation: '突变',
+  focus: '专注', exchange: '置换', attunement: '调谐', lock: '锁定'
+};
+const FOCUS_WEIGHT_MUL = 5;
+const FOCUS_PICK_LIMIT = 10;    // 一次专注灵珠最多勾选 10 条词条
+const FOCUS_MAX_USES = 10;      // 同一颗符石最多使用 10 颗专注灵珠
+const LIMIT_DAYS = 730;         // 单次模拟截断上限：2 年
+const LIMIT_MINUTES = LIMIT_DAYS * 1440;
+const ATTUNE_DOWN = 0.65;
+const ATTUNE_UP = 0.15;
+
+function simNow() {
+  return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+}
+
+/** 可复现的伪随机数（xorshift32） */
+function makeRng(seed) {
+  let s = (seed >>> 0) || 0x9e3779b9;
+  return function () {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >>> 17;
+    s ^= s << 5; s >>>= 0;
+    return s / 4294967296;
+  };
+}
+
+/** 掷等级：先按 6 档全局权重抽，再按宝珠上限封顶（与参考站 $r 一致） */
+function sampleGrade(cap, rnd) {
+  const r = rnd() * GRADE_TOTAL;
+  let acc = 0;
+  let g = 6;
+  for (let i = 0; i < 6; i++) {
+    acc += GRADE_WEIGHTS[i];
+    if (r < acc) { g = i + 1; break; }
+  }
+  return cap > 0 && g > cap ? cap : g;
+}
+
+function createSim(modifiers, slots) {
+  const N = modifiers.length;
+  const sim = {
+    N: N,
+    w: new Float64Array(N),
+    sc: new Float64Array(N),
+    ws: new Float64Array(N),
+    mult: new Float64Array(N),
+    mask: new Uint8Array(N),
+    draw: new Int32Array(slots),
+    tmpIdx: new Int32Array(slots),
+    tmpGr: new Int32Array(slots),
+    unlocked: new Int32Array(slots),
+    scoreBuf: new Float64Array(2),
+    tmpLock: -1
+  };
+  for (let i = 0; i < N; i++) {
+    sim.w[i] = Number(modifiers[i].weight) || 0;
+    sim.sc[i] = Number(modifiers[i].score) || 0;
+  }
+  let maxScore = 0;
+  for (let i = 0; i < N; i++) if (sim.sc[i] > maxScore) maxScore = sim.sc[i];
+  sim.maxScore = maxScore;
+  return sim;
+}
+
+/** 按 sim.mask（排除）/ sim.mult（倍率）做不放回加权抽取，结果写入 out */
+function drawTypes(sim, count, out, rnd) {
+  const N = sim.N, ws = sim.ws, mask = sim.mask, mult = sim.mult, w = sim.w;
+  for (let i = 0; i < N; i++) ws[i] = mask[i] ? 0 : w[i] * mult[i];
+  for (let c = 0; c < count; c++) {
+    let total = 0;
+    for (let i = 0; i < N; i++) total += ws[i];
+    if (!(total > 1e-12)) { out[c] = -1; continue; }
+    let r = rnd() * total, acc = 0, pick = -1;
+    for (let i = 0; i < N; i++) {
+      if (ws[i] <= 0) continue;
+      acc += ws[i];
+      if (r < acc) { pick = i; break; }
+    }
+    if (pick < 0) {
+      for (let i = N - 1; i >= 0; i--) { if (ws[i] > 0) { pick = i; break; } }
+    }
+    out[c] = pick;
+    ws[pick] = 0;
+  }
+}
+
+/**
+ * 在 st 上执行一次宝珠操作，结果写入 sim.tmpIdx / sim.tmpGr / sim.tmpLock。
+ * 返回 false 表示该宝珠在当前局面下不可用。
+ */
+function applyOrb(sim, st, orb, rnd, focusMask, focusUsed) {
+  const k = st.idx.length;
+  const ti = sim.tmpIdx, tg = sim.tmpGr;
+  for (let p = 0; p < k; p++) { ti[p] = st.idx[p]; tg[p] = st.gr[p]; }
+  const lock = st.lock;
+  const un = sim.unlocked;
+  let unN = 0;
+  for (let p = 0; p < k; p++) if (p !== lock) un[unN++] = p;
+  const mask = sim.mask, mult = sim.mult, out = sim.draw;
+  sim.tmpLock = lock;
+
+  if (orb === 'reforge' || orb === 'reshape') {
+    if (unN === 0) return false;
+    mask.fill(0);
+    mult.fill(1);
+    for (let p = 0; p < k; p++) mask[st.idx[p]] = 1;   // 排除现有全部词条
+    const cap = orb === 'reshape' ? 4 : 6;
+    drawTypes(sim, unN, out, rnd);
+    for (let i = 0; i < unN; i++) {
+      if (out[i] < 0) return false;
+      const p = un[i];
+      ti[p] = out[i];
+      tg[p] = sampleGrade(cap, rnd);
+    }
+    return true;
+  }
+
+  if (orb === 'mutation') {
+    if (unN < 2) return false;
+    const a = (rnd() * unN) | 0;
+    let b = (rnd() * (unN - 1)) | 0;
+    if (b >= a) b += 1;
+    const p1 = un[a], p2 = un[b];
+    mask.fill(0);
+    mult.fill(1);
+    if (lock >= 0) mask[st.idx[lock]] = 1;
+    for (let i = 0; i < unN; i++) {
+      const p = un[i];
+      if (p !== p1 && p !== p2) mask[st.idx[p]] = 1;
+    }
+    drawTypes(sim, 2, out, rnd);
+    if (out[0] < 0 || out[1] < 0) return false;
+    ti[p1] = out[0]; tg[p1] = sampleGrade(6, rnd);
+    ti[p2] = out[1]; tg[p2] = sampleGrade(6, rnd);
+    return true;
+  }
+
+  if (orb === 'focus') {
+    if (unN === 0) return false;
+    if ((focusUsed | 0) >= FOCUS_MAX_USES) return false;   // 每颗符石最多 10 颗专注灵珠
+    mask.fill(0);
+    mult.fill(1);
+    for (let p = 0; p < k; p++) mask[st.idx[p]] = 1;
+    if (focusMask) {
+      for (let i = 0; i < sim.N; i++) if (focusMask[i] && sim.w[i] >= 1) mult[i] = FOCUS_WEIGHT_MUL;
+    }
+    drawTypes(sim, unN, out, rnd);
+    for (let i = 0; i < unN; i++) {
+      if (out[i] < 0) return false;
+      ti[un[i]] = out[i];                 // 等级保留
+    }
+    return true;
+  }
+
+  if (orb === 'exchange') {
+    if (unN < 2) return false;
+    for (let i = unN - 1; i > 0; i--) {
+      const j = (rnd() * (i + 1)) | 0;
+      const t = tg[un[i]]; tg[un[i]] = tg[un[j]]; tg[un[j]] = t;
+    }
+    return true;
+  }
+
+  if (orb === 'attunement') {
+    if (unN === 0) return false;
+    for (let i = 0; i < unN; i++) {
+      const p = un[i];
+      const g = tg[p];
+      const r = rnd();
+      if (r < ATTUNE_DOWN) tg[p] = g > 1 ? g - 1 : 1;
+      else if (r < ATTUNE_DOWN + ATTUNE_UP) tg[p] = g < 6 ? g + 1 : 6;
+    }
+    return true;
+  }
+
+  if (orb === 'lock') {
+    if (lock >= 0) return false;
+    let best = -1, bv = -1;
+    for (let p = 0; p < k; p++) {
+      if (st.gr[p] !== 6) continue;
+      const v = sim.sc[st.idx[p]];
+      if (v > bv) { bv = v; best = p; }
+    }
+    // 只锁「满分 6 级」词条（花 2 个月去锁一条低分词条没有意义）
+    if (best < 0 || !(bv > 0) || bv < sim.maxScore - 1e-9) return false;
+    sim.tmpLock = best;
+    return true;
+  }
+
+  return false;
+}
+
+function commitTmp(sim, st) {
+  const k = st.idx.length;
+  for (let p = 0; p < k; p++) { st.idx[p] = sim.tmpIdx[p]; st.gr[p] = sim.tmpGr[p]; }
+  st.lock = sim.tmpLock;
+}
+
+function scoreInto(sim, idx, gr, k) {
+  const buf = sim.scoreBuf;
+  let ms = 0, es = 0;
+  for (let p = 0; p < k; p++) {
+    const s = sim.sc[idx[p]];
+    ms += s;
+    es += s * GRADE_MULTS[gr[p] - 1];
+  }
+  buf[0] = ms;
+  buf[1] = es;
+  return buf;
+}
+
+/**
+ * 方案优化（近似最优）：在「达到基准分」的前提下，寻找期望 ictime 最低的宝珠组合。
+ * @param {object} opts
+ *   modifiers: [{weight, score}]
+ *   slots: 1..4
+ *   thresholdMod / thresholdEff: 数值，Infinity 表示不算
+ *   costs: {reforge, reshape, mutation, focus, exchange, attunement, lock} 分钟
+ *   seed / trials 可选
+ */
+function optimizeOrbs(opts) {
+  const t0 = simNow();
+  const k = opts.slots;
+  const sim = createSim(opts.modifiers, k);
+  const thMod = opts.thresholdMod;
+  const thEff = opts.thresholdEff;
+  const useM = typeof thMod === 'number' && isFinite(thMod) && thMod > 0;
+  const useE = typeof thEff === 'number' && isFinite(thEff) && thEff > 0;
+  if (!useM && !useE) {
+    return { ok: false, error: '请先填写词条分 / 效果分基准（至少一个大于 0）' };
+  }
+  const tgtM = useM ? thMod : 0;
+  const tgtE = useE ? thEff : 0;
+
+  const num = (v, d) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : d);
+  const orbCost = {
+    reforge: num(opts.costs && opts.costs.reforge, 5760),
+    reshape: num(opts.costs && opts.costs.reshape, 50),
+    mutation: num(opts.costs && opts.costs.mutation, 43200),
+    focus: num(opts.costs && opts.costs.focus, 7200),
+    exchange: num(opts.costs && opts.costs.exchange, 57600),
+    attunement: num(opts.costs && opts.costs.attunement, 100800),
+    lock: num(opts.costs && opts.costs.lock, 216000)
+  };
+
+  // 聚焦自动勾选：有分且权重 ≥ 1 的词条里，权重最高的 10 个
+  const focusMask = new Uint8Array(sim.N);
+  const focusPicks = [];
+  for (let i = 0; i < sim.N; i++) if (sim.sc[i] > 0 && sim.w[i] >= 1) focusPicks.push(i);
+  focusPicks.sort((a, b) => sim.w[b] - sim.w[a]);
+  for (let i = 0; i < Math.min(FOCUS_PICK_LIMIT, focusPicks.length); i++) focusMask[focusPicks[i]] = 1;
+
+  function isHit(ms, es) {
+    return (tgtM === 0 || ms >= tgtM - 1e-9) && (tgtE === 0 || es >= tgtE - 1e-9);
+  }
+  function pot(ms, es) {
+    const a = tgtM > 0 ? Math.min(1, ms / tgtM) : 1;
+    const b = tgtE > 0 ? Math.min(1, es / tgtE) : 1;
+    return (a + b) / 2;
+  }
+  function tieSum(ms, es) {
+    return (tgtM > 0 ? ms / tgtM : 0) + (tgtE > 0 ? es / tgtE : 0);
+  }
+
+  // 成本上限：以「整轮重洗期望成本」为尺度（防止极难目标无限跑）
+  let pFresh = 1;
+  try {
+    const dist = buildScoreDistribution(opts.modifiers, k);
+    const tp = tailProbabilities(dist, tgtM > 0 ? tgtM : Infinity, tgtE > 0 ? tgtE : Infinity, 6);
+    const p1 = isFinite(tp.pMod) ? tp.pMod : 1;
+    const p2 = isFinite(tp.pEff) ? tp.pEff : 1;
+    pFresh = Math.min(p1, p2);
+  } catch (e) { pFresh = 0; }
+  if (!(pFresh > 0)) {
+    return { ok: false, error: '当前基准分在任何整轮重洗下都无法达标（分数上限不足），请调低基准' };
+  }
+  const YEAR_MINUTES = LIMIT_MINUTES;   // 截断上限：2 年
+  let baseCostLimit = orbCost.reforge * Math.max(30, 4 / pFresh);
+  if (!(baseCostLimit > 0)) baseCostLimit = YEAR_MINUTES;
+  if (baseCostLimit > YEAR_MINUTES) baseCostLimit = YEAR_MINUTES;
+  const minOrbCost = Math.max(1, Math.min(
+    orbCost.reforge, orbCost.reshape, orbCost.mutation,
+    orbCost.focus, orbCost.exchange, orbCost.attunement
+  ));
+  let baseOpLimit = Math.round(baseCostLimit / minOrbCost);
+  if (baseOpLimit > 5000) baseOpLimit = 5000;   // 便宜的灵珠要能真的刷到成本上限，但单次模拟仍要有硬上限
+  if (baseOpLimit < 60) baseOpLimit = 60;
+  const limitFor = function () {
+    return { costLimit: baseCostLimit, opLimit: baseOpLimit };
+  };
+  // 成本上限越大，单个方案的单次模拟预算越小（保证整体搜索时间可控）
+  function trialBudget(opLimit, budget, floor) {
+    const t = Math.round(budget / Math.max(opLimit, 1));
+    return Math.max(floor, Math.min(200, t));
+  }
+
+  const rnd = makeRng(opts.seed || 0x51ed2701);
+  const st = { idx: new Int32Array(k), gr: new Int32Array(k), lock: -1 };
+  // 全局操作预算：保证整次搜索的计算量可控（约 2 秒量级）
+  let work = 0;
+  const workBudget = Math.max(600000, opts.opBudget || 2600000);
+
+  function rollFresh() {
+    sim.mask.fill(0);
+    sim.mult.fill(1);
+    drawTypes(sim, k, sim.draw, rnd);
+    for (let i = 0; i < k; i++) {
+      st.idx[i] = sim.draw[i] >= 0 ? sim.draw[i] : 0;
+      st.gr[i] = sampleGrade(6, rnd);
+    }
+    st.lock = -1;
+  }
+
+  function runTrial(plan, costLimit, opLimit) {
+    rollFresh();
+    const s0 = scoreInto(sim, st.idx, st.gr, k);
+    let ms = s0[0], es = s0[1];
+    let curPot = pot(ms, es);
+    let curSum = tieSum(ms, es);
+    let cost = 0, ops = 0;
+    const cnt = {};
+    if (isHit(ms, es)) return { cost: 0, ops: 0, success: true, cnt: cnt };
+    while (cost < costLimit && ops < opLimit && work < workBudget) {
+      let anyApplied = false;
+      for (let s = 0; s < plan.length; s++) {
+        const orb = plan[s];
+        const fm = orb === 'focus' ? focusMask : null;
+        for (;;) {
+          if (cost >= costLimit || ops >= opLimit) break;
+          if (!applyOrb(sim, st, orb, rnd, fm, cnt.focus || 0)) break;
+          anyApplied = true;
+          work += 1;
+          cost += orbCost[orb];
+          ops += 1;
+          cnt[orb] = (cnt[orb] || 0) + 1;
+          const tsc = scoreInto(sim, sim.tmpIdx, sim.tmpGr, k);
+          if (isHit(tsc[0], tsc[1])) {
+            commitTmp(sim, st);
+            return { cost: cost, ops: ops, success: true, cnt: cnt };
+          }
+          const np = pot(tsc[0], tsc[1]);
+          const ns = tieSum(tsc[0], tsc[1]);
+          if (np > curPot + 1e-12 || (Math.abs(np - curPot) <= 1e-12 && ns > curSum + 1e-12)) {
+            commitTmp(sim, st);
+            ms = tsc[0]; es = tsc[1];
+            curPot = np; curSum = ns;
+          } else break;
+        }
+      }
+      if (!anyApplied) break;   // 方案里所有宝珠在当前局面都不可用，避免死循环
+    }
+    return { cost: cost, ops: ops, success: false, cnt: cnt };
+  }
+
+  function evalPlan(plan, trials) {
+    const lim = limitFor(plan);
+    let succ = 0, totalCost = 0, succCost = 0, succOps = 0, totalOps = 0, done = 0;
+    const byOrb = {};
+    const giveUp = Math.max(40, Math.round(trials * 0.4));
+    for (let t = 0; t < trials; t++) {
+      const r = runTrial(plan, lim.costLimit, lim.opLimit);
+      done += 1;
+      totalCost += r.cost;
+      totalOps += r.ops;
+      if (r.success) { succ += 1; succCost += r.cost; succOps += r.ops; }
+      for (const o in r.cnt) byOrb[o] = (byOrb[o] || 0) + r.cnt[o];
+      // 早就该放弃的方案不必跑满
+      if (succ === 0 && done >= giveUp) break;
+    }
+    const successRate = succ / done;
+    // 期望 ictime = 全部试点的总消耗 / 成功次数（把放弃、以及上限内没达标的浪费都算进去，偏保守）
+    const meanCost = succ ? totalCost / succ : Infinity;
+    const usable = totalOps > 0;   // 该宝珠在当前槽位下用不了 → 这个方案不成立
+    return {
+      plan: plan.slice(),
+      label: plan.map((o) => ORB_LABELS[o] || o).join(' → '),
+      trials: done,
+      successRate: successRate,
+      meanCost: meanCost,
+      meanCostSucc: succ ? succCost / succ : Infinity,
+      meanOps: succ ? succOps / succ : Infinity,
+      avgByOrb: (function () {
+        const out = {};
+        for (const o in byOrb) out[o] = byOrb[o] / done;
+        return out;
+      })(),
+      score: (usable && succ) ? meanCost : Infinity
+    };
+  }
+
+  // ---- 候选方案 ----
+  const cands = [];
+  const seen = new Set();
+  function push(plan) {
+    const p = [];
+    for (const o of plan) if (p[p.length - 1] !== o) p.push(o);
+    if (!p.length) return;
+    const key = p.join('>');
+    if (seen.has(key)) return;
+    seen.add(key);
+    cands.push(p);
+  }
+  for (const a of ORB_KEYS) push([a]);
+  // 两段组合：按第二段分组生成，让不同起手宝珠均匀分布在前面，避免预算截断时偏向某几个
+  for (const b of ORB_KEYS) for (const a of ORB_KEYS) push([a, b]);
+  for (const a of ORB_KEYS) push(['lock', a]);
+  push(['lock', 'mutation', 'attunement']);
+  push(['lock', 'reforge', 'attunement']);
+  push(['lock', 'focus', 'attunement']);
+  push(['lock', 'reforge', 'mutation']);
+
+  // 阶段 1：粗筛（带时间预算，避免极难目标把页面卡住）
+  const budget = opts.timeBudgetMs || 4500;
+  const pilotBase = Math.max(60, Math.min(200, Math.round(opts.pilotTrials || 90)));
+  const pilot = Math.max(24, Math.min(pilotBase, Math.round(24000 / Math.max(baseOpLimit, 1))));
+  const pool = [];
+  for (const p of cands) {
+    if ((simNow() - t0 > budget * 0.55 || work > workBudget * 0.45) && pool.length >= 12) break;
+    pool.push(evalPlan(p, pilot));
+  }
+  pool.sort((a, b) => a.score - b.score);
+  const shortlist = pool.slice(0, 14);
+
+  // 阶段 2：在三段组合上扩展
+  const ext = [];
+  const seen2 = new Set(pool.map((r) => r.plan.join('>')));
+  for (const r of shortlist.slice(0, 8)) {
+    for (const o of ORB_KEYS) {
+      const p = r.plan.concat([o]);
+      const q = [];
+      for (const x of p) if (q[q.length - 1] !== x) q.push(x);
+      if (q.length > 3) continue;
+      const key = q.join('>');
+      if (seen2.has(key)) continue;
+      seen2.add(key);
+      ext.push(q);
+    }
+  }
+  const extRes = [];
+  for (const p of ext) {
+    if ((simNow() - t0 > budget * 0.85 || work > workBudget * 0.7) && extRes.length >= 10) break;
+    extRes.push(evalPlan(p, Math.max(40, pilot)));
+  }
+  const merged = pool.concat(extRes);
+  merged.sort((a, b) => a.score - b.score);
+
+  // 阶段 3：精算前几名（总操作量控制在约 120 万次，opLimit 越大试点越少）
+  const finalTrials = Math.max(60, Math.min(
+    opts.trials || 1500, 2500,
+    Math.round(1200000 / (6 * Math.max(baseOpLimit, 1)))
+  ));
+  const finalNames = new Set();
+  const finalPlans = [];
+  for (const r of merged) {
+    const key = r.plan.join('>');
+    if (finalNames.has(key)) continue;
+    finalNames.add(key);
+    finalPlans.push(r.plan);
+    if (finalPlans.length >= 6) break;
+  }
+  const finalRes = finalPlans.map((p) => evalPlan(p, finalTrials));
+  finalRes.sort((a, b) => a.score - b.score);
+
+  // 锁定方案只有明显更省钱时才推荐（否则视为噪声，避免误导）
+  const nonLockBest = finalRes.find((r) => r.plan.indexOf('lock') < 0 && isFinite(r.meanCost));
+  let list = finalRes.filter((r) => isFinite(r.meanCost) && (
+    r.plan.indexOf('lock') < 0 || !nonLockBest || r.meanCost < nonLockBest.meanCost * 0.95
+  ));
+  if (!list.length) list = finalRes.slice();
+
+  // 取每个方案的「主力组合」说明
+  return {
+    ok: true,
+    ms: simNow() - t0,
+    best: list[0] || null,
+    top: list,
+    coarse: merged.slice(0, 10),
+    focusPicks: focusPicks.slice(0, FOCUS_PICK_LIMIT),
+    pFresh: pFresh,
+    limits: { costLimit: baseCostLimit, opLimit: baseOpLimit, finalTrials: finalTrials },
+    costs: orbCost
+  };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { computeAll, gradeDist, effectProb, orbSummary, buildScoreDistribution, tailProbabilities, GRADE_WEIGHTS, GRADE_MULTS };
+  module.exports = {
+    computeAll, gradeDist, effectProb, orbSummary, buildScoreDistribution, tailProbabilities,
+    GRADE_WEIGHTS, GRADE_MULTS,
+    optimizeOrbs, ORB_KEYS, ORB_LABELS, sampleGrade, createSim, applyOrb, makeRng,
+    LIMIT_MINUTES, LIMIT_DAYS, FOCUS_MAX_USES, FOCUS_PICK_LIMIT
+  };
 }
 
 /* ============================================================
@@ -836,13 +1439,24 @@ if (typeof module !== 'undefined' && module.exports) {
     ]
   };
 
+  // 默认 ictime（分钟 / 颗）
+  const DEFAULT_MINUTES = {
+    reshape: '50', reforge: '5760', mutation: '43200', focus: '7200',
+    exchange: '57600', attunement: '100800', lock: '216000'
+  };
+
   const state = {
     type: 'combat',
     slots: 4,
     thMod: '1',
     thEff: '1',
-    minReshape: '59.3',
-    minReforge: '60',
+    minReshape: DEFAULT_MINUTES.reshape,
+    minReforge: DEFAULT_MINUTES.reforge,
+    minMutation: DEFAULT_MINUTES.mutation,
+    minFocus: DEFAULT_MINUTES.focus,
+    minExchange: DEFAULT_MINUTES.exchange,
+    minAttunement: DEFAULT_MINUTES.attunement,
+    minLock: DEFAULT_MINUTES.lock,
     combatPreset: null,
     scores: {},
     query: ''
@@ -860,6 +1474,15 @@ if (typeof module !== 'undefined' && module.exports) {
       if (typeof s.thEff === 'string') state.thEff = s.thEff;
       if (typeof s.minReshape === 'string') state.minReshape = s.minReshape;
       if (typeof s.minReforge === 'string') state.minReforge = s.minReforge;
+      if (typeof s.minMutation === 'string') state.minMutation = s.minMutation;
+      if (typeof s.minFocus === 'string') state.minFocus = s.minFocus;
+      if (typeof s.minExchange === 'string') state.minExchange = s.minExchange;
+      if (typeof s.minAttunement === 'string') state.minAttunement = s.minAttunement;
+      if (typeof s.minLock === 'string') state.minLock = s.minLock;
+      // 旧存档迁移（ver 3）：灵珠改名 + 全部 ictime 默认值重设
+      if (s.ver !== 3) {
+        for (const k in DEFAULT_MINUTES) state['min' + k.charAt(0).toUpperCase() + k.slice(1)] = DEFAULT_MINUTES[k];
+      }
       if (s.combatPreset === 'physical' || s.combatPreset === 'magic') state.combatPreset = s.combatPreset;
       if (s.scores) {
         for (const k of TYPE_KEYS) {
@@ -877,9 +1500,13 @@ if (typeof module !== 'undefined' && module.exports) {
   function save() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
+        ver: 3,
         type: state.type, slots: state.slots,
         thMod: state.thMod, thEff: state.thEff,
         minReshape: state.minReshape, minReforge: state.minReforge,
+        minMutation: state.minMutation, minFocus: state.minFocus,
+        minExchange: state.minExchange, minAttunement: state.minAttunement,
+        minLock: state.minLock,
         combatPreset: state.combatPreset, scores: state.scores
       }));
     } catch (e) { /* ignore */ }
@@ -893,6 +1520,13 @@ if (typeof module !== 'undefined' && module.exports) {
   const thEffInput = $('#thEff');
   const minReshapeInput = $('#minReshape');
   const minReforgeInput = $('#minReforge');
+  const minMutationInput = $('#minMutation');
+  const minFocusInput = $('#minFocus');
+  const minExchangeInput = $('#minExchange');
+  const minAttunementInput = $('#minAttunement');
+  const minLockInput = $('#minLock');
+  const optRunBtn = $('#optRun');
+  const optBody = $('#optBody');
   const poolInfoText = $('#poolInfoText');
   const modList = $('#modList');
   const searchInput = $('#searchInput');
@@ -906,6 +1540,41 @@ if (typeof module !== 'undefined' && module.exports) {
   thEffInput.value = state.thEff;
   minReshapeInput.value = state.minReshape;
   minReforgeInput.value = state.minReforge;
+  minMutationInput.value = state.minMutation;
+  minFocusInput.value = state.minFocus;
+  minExchangeInput.value = state.minExchange;
+  minAttunementInput.value = state.minAttunement;
+  minLockInput.value = state.minLock;
+
+  // 分钟数较大时，在输入框下方补一句「约多少天」
+  const COST_FIELDS = {
+    reshape: { input: minReshapeInput, note: $('#noteReshape') },
+    reforge: { input: minReforgeInput, note: $('#noteReforge') },
+    mutation: { input: minMutationInput, note: $('#noteMutation') },
+    focus: { input: minFocusInput, note: $('#noteFocus') },
+    exchange: { input: minExchangeInput, note: $('#noteExchange') },
+    attunement: { input: minAttunementInput, note: $('#noteAttunement') },
+    lock: { input: minLockInput, note: $('#noteLock') }
+  };
+
+  function fmtDaysHint(minutes) {
+    if (!(minutes > 0) || minutes < 1440) return '';
+    const d = minutes / 1440;
+    const s = d >= 100 ? d.toFixed(0) : (Math.abs(d - Math.round(d)) < 1e-9 ? String(Math.round(d)) : d.toFixed(1));
+    return '约 ' + s + ' 天';
+  }
+
+  function updateTimeNotes() {
+    for (const k in COST_FIELDS) {
+      const f = COST_FIELDS[k];
+      const v = parseMinutes(f.input.value);
+      const parts = [];
+      const hint = fmtDaysHint(v);
+      if (hint) parts.push(hint);
+      if (k === 'focus') parts.push('最多使用 10 颗');
+      f.note.textContent = parts.join(' · ');
+    }
+  }
 
   // ----- 工具函数 -----
   function esc(s) {
@@ -1045,7 +1714,7 @@ if (typeof module !== 'undefined' && module.exports) {
     }).join('');
   }
   function confCell(q, n) {
-    return '<div class="stat" title="累计达标概率达到 ' + q + '% 所需的最少宝珠数">' +
+    return '<div class="stat" title="累计达标概率达到 ' + q + '% 所需的最少灵珠数">' +
       '<span class="stat-k">' + q + '%</span>' +
       '<span class="stat-v"><strong>' + fmtInt(n) + '</strong><span class="stat-u">颗</span></span>' +
       '</div>';
@@ -1068,8 +1737,8 @@ if (typeof module !== 'undefined' && module.exports) {
         '<span class="orb-p"><span class="k">单次达标概率</span><strong>' + fmtPct(s.p) + '</strong></span>' +
       '</div>' +
       '<div class="stat-grid">' +
-        '<div class="stat stat-main"><span class="stat-k">期望宝珠数</span><span class="stat-v"><strong>' + fmtExpect(s.expected) + '</strong><span class="stat-u">颗</span></span></div>' +
-        '<div class="stat stat-time" title="期望宝珠数 × 单颗宝珠 ictime"><span class="stat-k">期望 ictime（合计）</span><span class="stat-v">' + durationHTML(s.expected * orbMinutes) + '</span></div>' +
+        '<div class="stat stat-main"><span class="stat-k">期望灵珠数</span><span class="stat-v"><strong>' + fmtExpect(s.expected) + '</strong><span class="stat-u">颗</span></span></div>' +
+        '<div class="stat stat-time" title="期望灵珠数 × 单颗灵珠 ictime"><span class="stat-k">期望 ictime（合计）</span><span class="stat-v">' + durationHTML(s.expected * orbMinutes) + '</span></div>' +
       '</div>' +
       '<div class="conf-row">' +
         '<div class="conf-label"><span class="k">置信度</span><span class="s">累计</span></div>' +
@@ -1088,8 +1757,8 @@ if (typeof module !== 'undefined' && module.exports) {
     if (!Number.isFinite(th)) {
       body = '<div class="empty-hint"><span>请输入' + title + '基准分</span></div>';
     } else {
-      body = orbCardHTML('重塑宝珠', '等级 1–4 级', reshapeS, 'reshape', minReshape) +
-             orbCardHTML('重铸宝珠', '等级 1–6 级', reforgeS, 'reforge', minReforge);
+      body = orbCardHTML('重塑灵珠', '等级 1–4 级', reshapeS, 'reshape', minReshape) +
+             orbCardHTML('重铸灵珠', '等级 1–6 级', reforgeS, 'reforge', minReforge);
     }
     const bench = Number.isFinite(th)
       ? '<span class="score-bench"><span>基准</span><span class="mono">≥</span><strong>' + esc(fmtThreshold(th)) + '</strong></span>'
@@ -1203,6 +1872,155 @@ if (typeof module !== 'undefined' && module.exports) {
     save();
     scheduleCompute();
   });
+
+  minMutationInput.addEventListener('input', function () {
+    state.minMutation = minMutationInput.value;
+    save();
+  });
+  minFocusInput.addEventListener('input', function () {
+    state.minFocus = minFocusInput.value;
+    save();
+  });
+  minExchangeInput.addEventListener('input', function () {
+    state.minExchange = minExchangeInput.value;
+    save();
+  });
+  minAttunementInput.addEventListener('input', function () {
+    state.minAttunement = minAttunementInput.value;
+    save();
+  });
+  minLockInput.addEventListener('input', function () {
+    state.minLock = minLockInput.value;
+    save();
+  });
+
+  // ----- 方案优化 -----
+  let optBusy = false;
+  for (const k in COST_FIELDS) COST_FIELDS[k].input.addEventListener('input', updateTimeNotes);
+  updateTimeNotes();
+
+  function currentCosts() {
+    return {
+      reshape: parseMinutes(state.minReshape),
+      reforge: parseMinutes(state.minReforge),
+      mutation: parseMinutes(state.minMutation),
+      focus: parseMinutes(state.minFocus),
+      exchange: parseMinutes(state.minExchange),
+      attunement: parseMinutes(state.minAttunement),
+      lock: parseMinutes(state.minLock)
+    };
+  }
+
+  function orbCountText(avgByOrb) {
+    const parts = [];
+    for (const o of ['reforge', 'reshape', 'mutation', 'focus', 'exchange', 'attunement', 'lock']) {
+      const v = avgByOrb[o];
+      if (v && v > 0.01) parts.push((ORB_LABELS[o] || o) + ' ' + (v >= 10 ? Math.round(v) : v.toFixed(1)) + ' 颗');
+    }
+    return parts.length ? parts.join(' · ') : '—';
+  }
+
+  const ORB_EFFECT = {
+    reforge: '4 条全重洗，等级 1–6',
+    reshape: '4 条全重洗，等级 1–4',
+    mutation: '随机 2 条整条重掷（类型 + 等级，上限 6）',
+    focus: '类型全重掷、等级保留；勾选词条权重 ×5（最多使用 10 颗）',
+    exchange: '词条不变，等级在词条间随机互换',
+    attunement: '每条 65% 降 1 级 / 15% 升 1 级 / 20% 不变',
+    lock: '锁定一条 6 级满分词条，之后不受其他灵珠影响'
+  };
+
+  function renderOptimizer(res, thMod, thEff, costs) {
+    if (!res || !res.ok) {
+      optBody.innerHTML = '<div class="empty-hint"><span>' + esc((res && res.error) || '搜索失败') + '</span></div>';
+      return;
+    }
+    const best = res.best;
+    if (!best || !isFinite(best.meanCost)) {
+      optBody.innerHTML = '<div class="empty-hint"><span>在当前成本上限内找不到稳定达标的方案（目标过于苛刻），可尝试放宽基准分</span></div>';
+      return;
+    }
+    const baseCost = (1 / res.pFresh) * costs.reforge;   // 只用重铸的期望耗时
+    const save = baseCost > 0 && isFinite(baseCost) ? Math.max(0, 1 - best.meanCost / baseCost) : 0;
+
+    const steps = best.plan.map(function (o, i) {
+      const extra = o === 'focus' ? '（本次自动勾选 ' + res.focusPicks.length + ' 条有分词条）' : '';
+      const lockNote = o === 'lock' ? '（当前没有 6 级满分词条就跳过这一步）' : '';
+      const tail = o === 'lock'
+        ? '一旦锁定，之后所有灵珠都不会改动它' + lockNote
+        : '反复使用：结果比当前好就接受，否则放弃、进入下一步';
+      return '<div class="opt-step">' +
+        '<div class="opt-step-h"><span class="n">' + (i + 1) + '</span>' +
+          '<span class="hl-orb">' + (ORB_LABELS[o] || o) + '灵珠</span>' +
+          '<span class="opt-eff">' + esc(ORB_EFFECT[o] || '') + '</span>' + (extra ? '<span class="opt-eff">' + esc(extra) + '</span>' : '') + '</div>' +
+        '<div class="opt-step-b">' + tail + '</div>' +
+      '</div>';
+    }).join('');
+
+    const rows = res.top.slice(0, 5).map(function (r, i) {
+      if (!isFinite(r.meanCost)) return '';
+      const tip = r.plan.map(function (o) { return (ORB_LABELS[o] || o) + '：' + (ORB_EFFECT[o] || ''); }).join('\n');
+      return '<tr class="' + (i === 0 ? 'best' : '') + '">' +
+        '<td class="name" title="' + esc(tip) + '">' + esc(r.label) + '</td>' +
+        '<td class="num">' + esc(durationPartsText(r.meanCost)) + '</td>' +
+        '<td class="num">' + (r.successRate * 100).toFixed(r.successRate >= 0.9995 ? 0 : 1) + '%</td>' +
+        '<td class="num">' + fmtExpect(r.meanOps) + '</td>' +
+        '</tr>';
+    }).join('');
+
+    optBody.innerHTML =
+      '<div class="opt-head"><span class="opt-plan">' + esc(best.label) + '</span><span class="opt-pill">推荐</span></div>' +
+      '<div class="stat-grid">' +
+        '<div class="stat stat-main"><span class="stat-k">期望 ictime</span><span class="stat-v">' + durationHTML(best.meanCost) + '</span></div>' +
+        '<div class="stat stat-time"><span class="stat-k">期望灵珠数</span><span class="stat-v"><strong>' + fmtExpect(best.meanOps) + '</strong><span class="stat-u">颗</span></span></div>' +
+      '</div>' +
+      '<div class="opt-sub">对比：只用重铸约需 ' + durationPartsText(baseCost) + '，本方案省 ' + (save * 100).toFixed(save >= 0.995 ? 0 : 1) + '%' +
+        '<br>平均消耗：' + esc(orbCountText(best.avgByOrb)) + ' · 2 年内达标率 ' + (best.successRate * 100).toFixed(best.successRate >= 0.9995 ? 0 : 1) + '%（模拟 ' + best.trials + ' 次）</div>' +
+      (best.successRate < 0.9
+        ? '<div class="opt-warn">⚠ 2 年内达标率只有 ' + (best.successRate * 100).toFixed(0) + '%，实际耗时可能远超上表；建议调低基准分，或放宽灵珠 ictime</div>'
+        : '') +
+      '<div class="opt-steps">' + steps + '</div>' +
+      '<table class="opt-table"><thead><tr><th>备选方案</th><th class="num">期望 ictime</th><th class="num" title="2 年内达标率">达标率</th><th class="num">颗数</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="opt-note">方案由蒙特卡洛模拟比较（近似最优，非严格最优解）；「期望 ictime」含放弃结果的浪费，单次模拟上限 2 年（超出按未达标计）。锁定灵珠按 ' +
+        (costs.lock >= 1440 ? (costs.lock / 1440).toFixed(costs.lock % 1440 === 0 ? 0 : 1) + ' 天' : Math.round(costs.lock) + ' 分钟') + ' / 颗计。</div>';
+  }
+
+  function durationPartsText(minutes) {
+    if (!isFinite(minutes)) return '—';
+    return fmtDurationParts(minutes).map(function (p) { return p.v + (p.u ? ' ' + p.u : ''); }).join(' ');
+  }
+
+  function runOptimizer() {
+    if (optBusy) return;
+    const thMod = parseThreshold(state.thMod);
+    const thEff = parseThreshold(state.thEff);
+    const t = data.types[state.type];
+    const scores = state.scores[state.type];
+    const modifiers = t.modifiers.map(function (m, i) { return { weight: m.w, score: scores[i] || 0 }; });
+    const costs = currentCosts();
+    optBusy = true;
+    optRunBtn.disabled = true;
+    optRunBtn.querySelector('span').textContent = '搜索中…';
+    optBody.innerHTML = '<div class="empty-hint"><span>正在模拟各种灵珠组合，约需 1–3 秒…</span></div>';
+    setTimeout(function () {
+      let res;
+      try {
+        res = optimizeOrbs({
+          modifiers: modifiers, slots: state.slots,
+          thresholdMod: thMod, thresholdEff: thEff,
+          costs: costs, trials: 1500, pilotTrials: 80
+        });
+      } catch (err) {
+        res = { ok: false, error: '搜索出错：' + (err && err.message ? err.message : err) };
+      }
+      optBusy = false;
+      optRunBtn.disabled = false;
+      optRunBtn.querySelector('span').textContent = '搜索最优方案';
+      renderOptimizer(res, thMod, thEff, costs);
+    }, 30);
+  }
+
+  optRunBtn.addEventListener('click', runOptimizer);
 
   modList.addEventListener('input', function (e) {
     const el = e.target;
