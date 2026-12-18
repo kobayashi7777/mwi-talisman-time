@@ -564,7 +564,7 @@
 
     <div class="card">
       <div class="card-head">
-        <h2 class="card-title"><span class="step">4</span><span>方案优化</span><span class="hint">达标前提下，ictime 最低的灵珠组合</span></h2>
+        <h2 class="card-title"><span class="step">4</span><span>方案优化</span><span class="hint">按「效果分」达标，ictime 最低的灵珠组合</span></h2>
         <button class="btn-primary" id="optRun" type="button"><span>搜索最优方案</span></button>
       </div>
       <div class="opt-body" id="optBody">
@@ -583,7 +583,7 @@
         <li><span class="hl">特殊词条说明</span>：词条下方的效果说明取自参考站，说明中的数值按 1 级显示（随等级按倍率放大）。</li>
         <li><span class="hl">其他灵珠</span>：<span class="mono">突变</span> 随机挑 2 条未锁定词条整条重掷（类型 + 等级，上限 6）；<span class="mono">专注</span> 勾选最多 10 条词条使权重 ×5，重掷全部类型但保留等级（最多使用 10 颗）；<span class="mono">置换</span> 未锁定词条的等级随机互换（类型不变）；<span class="mono">调谐</span> 每条未锁定词条独立 65% 降 1 级 / 15% 升 1 级 / 20% 不变；<span class="mono">锁定</span> 锁定一条 6 级词条，此后所有灵珠都不影响它。</li>
         <li><span class="hl">接受 / 放弃</span>：每次使用灵珠后都可以接受或放弃，放弃则符石保持原样，灵珠照样消耗。</li>
-        <li><span class="hl">方案优化</span>：按当前打分与基准分模拟比较各种灵珠的组合与顺序，给出「达标前提 ictime 最低」的方案（蒙特卡洛近似最优）。初始符石视为一颗刚洗出的符石；「期望 ictime」包含放弃与被上限截断的浪费。专注按「有分且权重 ≥ 1 的词条中权重最高的 10 条」自动勾选。</li>
+        <li><span class="hl">方案优化</span>：按当前打分与「效果分基准」模拟比较各种灵珠的组合与顺序，给出「效果分达标前提下 ictime 最低」的方案（蒙特卡洛近似最优；词条分基准不参与本区判定）。初始符石视为一颗刚洗出的符石；「期望 ictime」包含放弃与被上限截断的浪费。专注按「有分且权重 ≥ 1 的词条中权重最高的 10 条」自动勾选。</li>
         <li><span class="hl">置信度 60% / 75% / 90%</span> = 累计达标概率首次达到该比例所需的最少灵珠数。词缀库与权重在独立的 data/modifiers.js 中，可单独调整。</li>
       </ul>
     </div>
@@ -1022,7 +1022,8 @@ function applyOrb(sim, st, orb, rnd, focusMask, focusUsed) {
     if (unN === 0) return false;
     mask.fill(0);
     mult.fill(1);
-    for (let p = 0; p < k; p++) mask[st.idx[p]] = 1;   // 排除现有全部词条
+    // 参考站：整轮重洗只避开「被锁定的词条」，跟原有词条允许重复
+    if (lock >= 0) mask[st.idx[lock]] = 1;
     const cap = orb === 'reshape' ? 4 : 6;
     drawTypes(sim, unN, out, rnd);
     for (let i = 0; i < unN; i++) {
@@ -1059,7 +1060,7 @@ function applyOrb(sim, st, orb, rnd, focusMask, focusUsed) {
     if ((focusUsed | 0) >= FOCUS_MAX_USES) return false;   // 每颗符石最多 10 颗专注灵珠
     mask.fill(0);
     mult.fill(1);
-    for (let p = 0; p < k; p++) mask[st.idx[p]] = 1;
+    if (lock >= 0) mask[st.idx[lock]] = 1;   // 只避开锁定词条，其余可重复
     if (focusMask) {
       for (let i = 0; i < sim.N; i++) if (focusMask[i] && sim.w[i] >= 1) mult[i] = FOCUS_WEIGHT_MUL;
     }
@@ -1141,15 +1142,13 @@ function optimizeOrbs(opts) {
   const t0 = simNow();
   const k = opts.slots;
   const sim = createSim(opts.modifiers, k);
-  const thMod = opts.thresholdMod;
+  // 优化目标只用「效果分」：词条分基准不参与方案优化（改词条分基准不会影响本区结果）
   const thEff = opts.thresholdEff;
-  const useM = typeof thMod === 'number' && isFinite(thMod) && thMod > 0;
   const useE = typeof thEff === 'number' && isFinite(thEff) && thEff > 0;
-  if (!useM && !useE) {
-    return { ok: false, error: '请先填写词条分 / 效果分基准（至少一个大于 0）' };
+  if (!useE) {
+    return { ok: false, error: '请先填写效果分基准（大于 0）；方案优化只按效果分判定是否达标' };
   }
-  const tgtM = useM ? thMod : 0;
-  const tgtE = useE ? thEff : 0;
+  const tgtE = thEff;
 
   const num = (v, d) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : d);
   const orbCost = {
@@ -1170,29 +1169,40 @@ function optimizeOrbs(opts) {
   for (let i = 0; i < Math.min(FOCUS_PICK_LIMIT, focusPicks.length); i++) focusMask[focusPicks[i]] = 1;
 
   function isHit(ms, es) {
-    return (tgtM === 0 || ms >= tgtM - 1e-9) && (tgtE === 0 || es >= tgtE - 1e-9);
+    return es >= tgtE - 1e-9;
   }
   function pot(ms, es) {
-    const a = tgtM > 0 ? Math.min(1, ms / tgtM) : 1;
-    const b = tgtE > 0 ? Math.min(1, es / tgtE) : 1;
-    return (a + b) / 2;
+    return Math.min(1, es / tgtE);
   }
   function tieSum(ms, es) {
-    return (tgtM > 0 ? ms / tgtM : 0) + (tgtE > 0 ? es / tgtE : 0);
+    return es / tgtE;
   }
 
   // 成本上限：以「整轮重洗期望成本」为尺度（防止极难目标无限跑）
   let pFresh = 1;
+  let scoreDist = null;
   try {
-    const dist = buildScoreDistribution(opts.modifiers, k);
-    const tp = tailProbabilities(dist, tgtM > 0 ? tgtM : Infinity, tgtE > 0 ? tgtE : Infinity, 6);
-    const p1 = isFinite(tp.pMod) ? tp.pMod : 1;
-    const p2 = isFinite(tp.pEff) ? tp.pEff : 1;
-    pFresh = Math.min(p1, p2);
+    scoreDist = buildScoreDistribution(opts.modifiers, k);
+    const tp = tailProbabilities(scoreDist, Infinity, tgtE, 6);
+    pFresh = isFinite(tp.pEff) ? tp.pEff : 1;
   } catch (e) { pFresh = 0; }
   if (!(pFresh > 0)) {
     return { ok: false, error: '当前基准分在任何整轮重洗下都无法达标（分数上限不足），请调低基准' };
   }
+
+  // 纯「整轮重洗」方案用解析解：与右侧「计算结果」完全同一套模型，
+  // 避免蒙特卡洛的操作数上限（便宜灵珠刷不到成本上限）把结果算差。
+  function jointP(cap) {
+    if (!scoreDist) return 0;
+    const gd = gradeDist(cap);
+    let s = 0;
+    for (const [key, mass] of scoreDist.mass) {
+      const vals = key.split('|').map(Number);
+      s += mass * effectProb(vals, tgtE, gd);
+    }
+    return s;
+  }
+  const analyticP = { reshape: jointP(4), reforge: jointP(6) };
   const YEAR_MINUTES = LIMIT_MINUTES;   // 截断上限：2 年
   let baseCostLimit = orbCost.reforge * Math.max(30, 4 / pFresh);
   if (!(baseCostLimit > 0)) baseCostLimit = YEAR_MINUTES;
@@ -1202,22 +1212,38 @@ function optimizeOrbs(opts) {
     orbCost.focus, orbCost.exchange, orbCost.attunement
   ));
   let baseOpLimit = Math.round(baseCostLimit / minOrbCost);
-  if (baseOpLimit > 5000) baseOpLimit = 5000;   // 便宜的灵珠要能真的刷到成本上限，但单次模拟仍要有硬上限
+  if (baseOpLimit > 5000) baseOpLimit = 5000;
   if (baseOpLimit < 60) baseOpLimit = 60;
-  const limitFor = function () {
-    return { costLimit: baseCostLimit, opLimit: baseOpLimit };
+  // 每个方案按它自己最便宜的灵珠算操作上限：便宜的灵珠（重塑 50 分钟）要能真的刷到成本上限，
+  // 否则模拟会在还没花完时间预算时就被「操作数上限」截断，让结果看起来更省。
+  const OP_HARD_CAP = 22000;   // 便宜灵珠（重塑 50 分钟）要能真正刷到 2 年成本上限，否则模拟会被提前截断
+  const limitFor = function (plan) {
+    let mc = Infinity;
+    if (plan) for (const o of plan) mc = Math.min(mc, orbCost[o]);
+    if (!isFinite(mc) || !(mc > 0)) mc = minOrbCost;
+    let op = Math.round(baseCostLimit / mc);
+    if (op > OP_HARD_CAP) op = OP_HARD_CAP;
+    if (op < 60) op = 60;
+    return { costLimit: baseCostLimit, opLimit: op };
   };
+  // 单个方案的总操作预算（操作上限越大，试点次数越少）
+  function trialsFor(opLimit, want, floor, budget) {
+    const b = Math.max(120000, budget || 520000);
+    return Math.max(floor, Math.min(want, Math.round(b / Math.max(opLimit, 1))));
+  }
   // 成本上限越大，单个方案的单次模拟预算越小（保证整体搜索时间可控）
   function trialBudget(opLimit, budget, floor) {
     const t = Math.round(budget / Math.max(opLimit, 1));
     return Math.max(floor, Math.min(200, t));
   }
 
-  const rnd = makeRng(opts.seed || 0x51ed2701);
+  let rnd = makeRng(opts.seed || 0x51ed2701);
+  const seedBase = opts.seed || 0x51ed2701;
   const st = { idx: new Int32Array(k), gr: new Int32Array(k), lock: -1 };
   // 全局操作预算：保证整次搜索的计算量可控（约 2 秒量级）
   let work = 0;
-  const workBudget = Math.max(600000, opts.opBudget || 2600000);
+  let workCap = 2000000;   // 搜索阶段的操作预算
+  const workBudget = Math.max(600000, opts.opBudget || 6500000);
 
   function rollFresh() {
     sim.mask.fill(0);
@@ -1239,11 +1265,15 @@ function optimizeOrbs(opts) {
     let cost = 0, ops = 0;
     const cnt = {};
     if (isHit(ms, es)) return { cost: 0, ops: 0, success: true, cnt: cnt };
-    while (cost < costLimit && ops < opLimit && work < workBudget) {
+    while (cost < costLimit && ops < opLimit && work < workCap) {
       let anyApplied = false;
       for (let s = 0; s < plan.length; s++) {
         const orb = plan[s];
         const fm = orb === 'focus' ? focusMask : null;
+        // 整轮重洗（重塑 / 重铸）作为方案最后一步时，只在达标时接受：
+        // 不接受「半好」的结果——反正下一颗还是全新 4 条，接受没有任何收益，
+        // 只会让「平均消耗颗数」这个统计变得含糊。
+        const hitOnlyAccept = s === plan.length - 1 && (orb === 'reforge' || orb === 'reshape');
         for (;;) {
           if (cost >= costLimit || ops >= opLimit) break;
           if (!applyOrb(sim, st, orb, rnd, fm, cnt.focus || 0)) break;
@@ -1257,6 +1287,7 @@ function optimizeOrbs(opts) {
             commitTmp(sim, st);
             return { cost: cost, ops: ops, success: true, cnt: cnt };
           }
+          if (hitOnlyAccept) continue;
           const np = pot(tsc[0], tsc[1]);
           const ns = tieSum(tsc[0], tsc[1]);
           if (np > curPot + 1e-12 || (Math.abs(np - curPot) <= 1e-12 && ns > curSum + 1e-12)) {
@@ -1271,12 +1302,39 @@ function optimizeOrbs(opts) {
     return { cost: cost, ops: ops, success: false, cnt: cnt };
   }
 
-  function evalPlan(plan, trials) {
+  function evalPlan(plan, trials, budgetOps) {
+    // 公共随机数：每个方案都从同一条随机流重新开始，方案之间的差异才是真差异，
+    // 不会被「这个方案恰好抽到好符石」的噪声盖过去。
+    rnd = makeRng(seedBase);
+    // 纯重塑 / 纯重铸：直接用解析解（与右侧「计算结果」同一模型）
+    if (plan.length === 1 && (plan[0] === 'reforge' || plan[0] === 'reshape')) {
+      const orb = plan[0];
+      const p = analyticP[orb];
+      const unit = orbCost[orb];
+      const maxN = unit > 0 ? Math.floor(baseCostLimit / unit) : Infinity;
+      const succRate = p > 0 ? 1 - Math.pow(1 - Math.min(p, 0.999999), Math.min(maxN, 1e9)) : 0;
+      const expectN = p > 0 ? 1 / p : Infinity;
+      const avg = {};
+      avg[orb] = expectN;
+      return {
+        plan: plan.slice(),
+        label: ORB_LABELS[orb] || orb,
+        trials: 0,
+        analytic: true,
+        successRate: p > 0 ? succRate : 0,
+        meanCost: p > 0 ? unit / p : Infinity,
+        meanCostSucc: p > 0 ? unit / p : Infinity,
+        meanOps: expectN,
+        avgByOrb: avg,
+        score: p > 0 ? unit / p : Infinity
+      };
+    }
     const lim = limitFor(plan);
+    const n = trialsFor(lim.opLimit, trials, 24, budgetOps);
     let succ = 0, totalCost = 0, succCost = 0, succOps = 0, totalOps = 0, done = 0;
     const byOrb = {};
-    const giveUp = Math.max(40, Math.round(trials * 0.4));
-    for (let t = 0; t < trials; t++) {
+    const giveUp = Math.max(40, Math.round(n * 0.4));
+    for (let t = 0; t < n; t++) {
       const r = runTrial(plan, lim.costLimit, lim.opLimit);
       done += 1;
       totalCost += r.cost;
@@ -1297,10 +1355,11 @@ function optimizeOrbs(opts) {
       successRate: successRate,
       meanCost: meanCost,
       meanCostSucc: succ ? succCost / succ : Infinity,
-      meanOps: succ ? succOps / succ : Infinity,
+      meanOps: succ ? totalOps / succ : Infinity,   // 与期望 ictime 同口径：含放弃/超限方案浪费掉的颗数
       avgByOrb: (function () {
         const out = {};
-        for (const o in byOrb) out[o] = byOrb[o] / done;
+        const base = succ > 0 ? succ : done;   // 与「期望灵珠数」同口径：按成功次数摊
+        for (const o in byOrb) out[o] = byOrb[o] / base;
         return out;
       })(),
       score: (usable && succ) ? meanCost : Infinity
@@ -1329,7 +1388,7 @@ function optimizeOrbs(opts) {
   push(['lock', 'reforge', 'mutation']);
 
   // 阶段 1：粗筛（带时间预算，避免极难目标把页面卡住）
-  const budget = opts.timeBudgetMs || 4500;
+  const budget = opts.timeBudgetMs || 9000;
   const pilotBase = Math.max(60, Math.min(200, Math.round(opts.pilotTrials || 90)));
   const pilot = Math.max(24, Math.min(pilotBase, Math.round(24000 / Math.max(baseOpLimit, 1))));
   const pool = [];
@@ -1363,13 +1422,21 @@ function optimizeOrbs(opts) {
   const merged = pool.concat(extRes);
   merged.sort((a, b) => a.score - b.score);
 
-  // 阶段 3：精算前几名（总操作量控制在约 120 万次，opLimit 越大试点越少）
-  const finalTrials = Math.max(60, Math.min(
-    opts.trials || 1500, 2500,
-    Math.round(1200000 / (6 * Math.max(baseOpLimit, 1)))
+  // 阶段 3：精算前几名（单独给一份操作预算，避免搜索把预算用光后精算变成「0 操作的失败样本」）
+  work = 0;
+  workCap = workBudget;
+  const finalTrials = Math.max(80, Math.min(
+    opts.trials || 500, 500,
+    Math.round(4000000 / (4 * Math.max(baseOpLimit, 1)))
   ));
   const finalNames = new Set();
   const finalPlans = [];
+  // 纯重铸 / 纯重塑恒为候选：它们是解析解（不耗模拟预算），且与右侧「计算结果」的
+  // 效果分卡片完全同源，保证用户能在表里对得上号。
+  for (const p of [['reshape'], ['reforge']]) {
+    finalNames.add(p.join('>'));
+    finalPlans.push(p);
+  }
   for (const r of merged) {
     const key = r.plan.join('>');
     if (finalNames.has(key)) continue;
@@ -1377,7 +1444,7 @@ function optimizeOrbs(opts) {
     finalPlans.push(r.plan);
     if (finalPlans.length >= 6) break;
   }
-  const finalRes = finalPlans.map((p) => evalPlan(p, finalTrials));
+  const finalRes = finalPlans.map((p) => evalPlan(p, finalTrials, opts.finalBudget || 1500000));
   finalRes.sort((a, b) => a.score - b.score);
 
   // 锁定方案只有明显更省钱时才推荐（否则视为噪声，避免误导）
@@ -1921,8 +1988,8 @@ if (typeof module !== 'undefined' && module.exports) {
   }
 
   const ORB_EFFECT = {
-    reforge: '4 条全重洗，等级 1–6',
-    reshape: '4 条全重洗，等级 1–4',
+    reforge: '4 条全重洗、等级 1–6，可重复原有词条',
+    reshape: '4 条全重洗、等级 1–4，可重复原有词条',
     mutation: '随机 2 条整条重掷（类型 + 等级，上限 6）',
     focus: '类型全重掷、等级保留；勾选词条权重 ×5（最多使用 10 颗）',
     exchange: '词条不变，等级在词条间随机互换',
@@ -1946,9 +2013,12 @@ if (typeof module !== 'undefined' && module.exports) {
     const steps = best.plan.map(function (o, i) {
       const extra = o === 'focus' ? '（本次自动勾选 ' + res.focusPicks.length + ' 条有分词条）' : '';
       const lockNote = o === 'lock' ? '（当前没有 6 级满分词条就跳过这一步）' : '';
+      const lastRoll = best.plan.length === 1 && (o === 'reforge' || o === 'reshape');
       const tail = o === 'lock'
         ? '一旦锁定，之后所有灵珠都不会改动它' + lockNote
-        : '反复使用：结果比当前好就接受，否则放弃、进入下一步';
+        : (lastRoll
+          ? '反复使用：不达标就一直洗（整轮重洗每颗都是全新 4 条，不用接受半成品）'
+          : '反复使用：结果比当前好就接受，否则放弃、进入下一步');
       return '<div class="opt-step">' +
         '<div class="opt-step-h"><span class="n">' + (i + 1) + '</span>' +
           '<span class="hl-orb">' + (ORB_LABELS[o] || o) + '灵珠</span>' +
@@ -1975,7 +2045,7 @@ if (typeof module !== 'undefined' && module.exports) {
         '<div class="stat stat-time"><span class="stat-k">期望灵珠数</span><span class="stat-v"><strong>' + fmtExpect(best.meanOps) + '</strong><span class="stat-u">颗</span></span></div>' +
       '</div>' +
       '<div class="opt-sub">对比：只用重铸约需 ' + durationPartsText(baseCost) + '，本方案省 ' + (save * 100).toFixed(save >= 0.995 ? 0 : 1) + '%' +
-        '<br>平均消耗：' + esc(orbCountText(best.avgByOrb)) + ' · 2 年内达标率 ' + (best.successRate * 100).toFixed(best.successRate >= 0.9995 ? 0 : 1) + '%（模拟 ' + best.trials + ' 次）</div>' +
+        '<br>平均消耗：' + esc(orbCountText(best.avgByOrb)) + ' · 2 年内达标率 ' + (best.successRate * 100).toFixed(best.successRate >= 0.9995 ? 0 : 1) + '%' + (best.analytic ? '（解析解）' : '（模拟 ' + best.trials + ' 次）') + '</div>' +
       (best.successRate < 0.9
         ? '<div class="opt-warn">⚠ 2 年内达标率只有 ' + (best.successRate * 100).toFixed(0) + '%，实际耗时可能远超上表；建议调低基准分，或放宽灵珠 ictime</div>'
         : '') +
@@ -2001,14 +2071,14 @@ if (typeof module !== 'undefined' && module.exports) {
     optBusy = true;
     optRunBtn.disabled = true;
     optRunBtn.querySelector('span').textContent = '搜索中…';
-    optBody.innerHTML = '<div class="empty-hint"><span>正在模拟各种灵珠组合，约需 1–3 秒…</span></div>';
+    optBody.innerHTML = '<div class="empty-hint"><span>正在模拟各种灵珠组合（每种方案 500 轮），最长约 10 秒…</span></div>';
     setTimeout(function () {
       let res;
       try {
         res = optimizeOrbs({
           modifiers: modifiers, slots: state.slots,
           thresholdMod: thMod, thresholdEff: thEff,
-          costs: costs, trials: 1500, pilotTrials: 80
+          costs: costs, trials: 500, pilotTrials: 80
         });
       } catch (err) {
         res = { ok: false, error: '搜索出错：' + (err && err.message ? err.message : err) };
